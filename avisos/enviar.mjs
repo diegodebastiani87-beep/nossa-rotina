@@ -63,15 +63,19 @@ async function enviar(lista, msg) {
     webpush: { headers: { Urgency: 'high', TTL: String(msg.ttl ?? 4 * 3600) } }
   })));
   let ok = 0;
+  const falhas = [];
   await Promise.all(r.responses.map(async (x, i) => {
     if (x.success) { ok++; return; }
     const cod = x.error?.code ?? '';
+    falhas.push({ pessoa: lista[i].pessoa, aparelho: lista[i].id, cod, msg: String(x.error?.message ?? '').slice(0, 300) });
     console.log(`  falhou para ${lista[i].pessoa}: ${cod}`);
     // aparelho desinstalado / registro vencido: remove para não tentar de novo
     if (cod.includes('registration-token-not-registered') || cod.includes('invalid-registration-token') || cod.includes('invalid-argument'))
       await casa.collection('dispositivos').doc(lista[i].id).delete();
   }));
   console.log(`  enviado para ${ok}/${lista.length} aparelho(s)`);
+  // diagnóstico (o log do GitHub é privado): último resultado fica no banco
+  await casa.collection('envios').doc('ultimo-resultado').set({ em: new Date().toISOString(), titulo: msg.titulo, ok, total: lista.length, falhas });
   return ok;
 }
 
