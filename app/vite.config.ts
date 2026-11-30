@@ -4,6 +4,23 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // base relativa: o mesmo build funciona em https://<usuario>.github.io/nossa-rotina/ e em qualquer subpasta (ex.: /v2/)
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        // bibliotecas em arquivos separados: numa atualização do app o celular baixa só o que mudou
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('@firebase/firestore') || id.includes('firebase/firestore')) return 'firebase-banco';
+          if (id.includes('@firebase/auth') || id.includes('firebase/auth')) return 'firebase-login';
+          if (id.includes('@firebase/messaging') || id.includes('firebase/messaging') || id.includes('@firebase/installations')) return 'firebase-avisos';
+          if (id.includes('@firebase') || id.includes('/firebase/')) return 'firebase-base';
+          if (id.includes('react')) return 'react';
+          if (id.includes('@fontsource')) return;
+          return 'libs';
+        }
+      }
+    }
+  },
   base: './',
   plugins: [
     react(),

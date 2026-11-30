@@ -1,18 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useCasa, type Status } from './data/store';
 import { saudacao, usePrefs } from './data/preferencias';
 import { useAuth } from './data/auth';
 import { DIAS_SEMANA, idxLongo, MESES_LONGOS } from './lib/datas';
-import { Logo } from './ui/base';
+import { Logo, Sheet } from './ui/base';
 import { Icone } from './ui/icones';
 import { Inicio } from './telas/Inicio';
 import { Lancamentos } from './telas/Lancamentos';
 import { Lancar, type PresetLancar } from './telas/Lancar';
-import { Analise } from './telas/Analise';
-import { Faturas, type SubFatura } from './telas/Faturas';
-import { Ajustes } from './telas/Ajustes';
-import { Agenda, type AbrirAgenda } from './telas/Agenda';
-import { renovarAvisos } from './data/push';
+import type { SubFatura } from './telas/Faturas';
+import type { AbrirAgenda } from './telas/Agenda';
+
+// telas menos usadas carregam só quando abertas (o app abre mais rápido)
+const Analise = lazy(() => import('./telas/Analise').then(m => ({ default: m.Analise })));
+const Faturas = lazy(() => import('./telas/Faturas').then(m => ({ default: m.Faturas })));
+const Ajustes = lazy(() => import('./telas/Ajustes').then(m => ({ default: m.Ajustes })));
+const Agenda = lazy(() => import('./telas/Agenda').then(m => ({ default: m.Agenda })));
+/** já deixa as outras telas baixando depois que o Início apareceu */
+const preCarregar = () => { void import('./telas/Agenda'); void import('./telas/Faturas'); void import('./telas/Analise'); void import('./telas/Ajustes'); };
+
+/** Esqueleto do Início enquanto os dados saem do celular (em vez da tela "Carregando"). */
+export function Esqueleto() {
+  return (
+    <div className="esq" aria-busy="true" aria-label="Carregando">
+      <div className="esq-b" style={{ height: 150, borderRadius: 24 }} />
+      <div className="esq-l"><div className="esq-b" /><div className="esq-b" /><div className="esq-b" /><div className="esq-b" /></div>
+      <div className="esq-b" style={{ height: 110 }} />
+      <div className="esq-b" style={{ height: 220 }} />
+    </div>
+  );
+}
 import { lerDadosBanco, pedeFechar, type DadosBanco } from './lib/aviso-banco';
 
 type Tela = 'inicio' | 'lancamentos' | 'lancar' | 'analise' | 'faturas' | 'agenda' | 'ajustes';
@@ -75,7 +92,7 @@ export function App() {
       if (location.hash.startsWith('#agenda?')) {
         const q = new URLSearchParams(location.hash.split('?')[1]);
         const r = q.get('resumo'), d = q.get('d') ?? '', v = q.get('ver');
-        if ((r === 'dia' || r === 'semana') && /^d{4}-d{2}-d{2}$/.test(d)) setAbrirAg({ resumo: r, data: d });
+        if ((r === 'dia' || r === 'semana') && /^\d{4}-\d{2}-\d{2}$/.test(d)) setAbrirAg({ resumo: r, data: d });
         else if (v) setAbrirAg({ ver: v });
         history.replaceState(null, '', '#agenda');
       }
@@ -93,7 +110,13 @@ export function App() {
   const novo = (p: PresetLancar) => { setPreset(x => ({ p, k: x.k + 1 })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
   const abrirFatura = (cartao: string, m: number) => { setMesFat(m); setFatAbertas(s => new Set([...s, m + '|' + cartao])); setSubFat('faturas'); ir('faturas'); };
 
-  useEffect(() => { void renovarAvisos(quem); }, [quem]);
+  // avisos da agenda e telas extras: só depois da abertura, para não disputar com a primeira tela
+  useEffect(() => {
+    const t = setTimeout(() => { preCarregar(); void import('./data/push').then(m => m.renovarAvisos(quem)); }, 2500);
+    return () => clearTimeout(t);
+  }, [quem]);
+  const [mais, setMais] = useState(false);
+  const emMais = tela === 'faturas' || tela === 'analise' || tela === 'ajustes';
 
   const info = TELAS[tela];
   const dataHoje = `${DIAS_SEMANA[hoje.getDay()]}, ${hoje.getDate()} de ${MESES_LONGOS[hoje.getMonth()]}`;
@@ -136,8 +159,8 @@ export function App() {
 
         {status === 'erro' && <div className="aviso dan" style={{ marginBottom: 14 }}>Não foi possível falar com o banco de dados: {erro}. Confira a internet e recarregue a página.</div>}
         {!carregado ? (
-          <div className="carregando"><div className="logo-big"><Logo /></div><div>Carregando os lançamentos…</div></div>
-        ) : <>
+          <Esqueleto />
+        ) : <Suspense fallback={<Esqueleto />}>
           {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} novo={novo} abrirFatura={abrirFatura} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} />}
           {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} aoSalvar={() => { /* fica na tela para lançar o próximo */ }} />}
@@ -146,14 +169,25 @@ export function App() {
             alternar={k => setFatAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}
           {tela === 'agenda' && <Agenda abrir={abrirAg} limparAbrir={limparAbrirAg} />}
           {tela === 'ajustes' && <Ajustes />}
-        </>}
+        </Suspense>}
       </div>
 
       <nav className="bnav" aria-label="Navegação">
-        {(['inicio', 'lancamentos', 'agenda'] as Tela[]).map(t => <button key={t} className={tela === t ? 'on' : ''} onClick={() => ir(t)}><span className="ic"><Icone nome={TELAS[t].ic} /></span>{CURTO[t] ?? TELAS[t].t}</button>)}
+        {(['inicio', 'lancamentos'] as Tela[]).map(t => <button key={t} className={tela === t ? 'on' : ''} onClick={() => ir(t)}><span className="ic"><Icone nome={TELAS[t].ic} /></span>{CURTO[t] ?? TELAS[t].t}</button>)}
         <button className={'plus' + (tela === 'lancar' ? ' on' : '')} onClick={() => novo(null)} aria-label="Novo gasto"><span className="ic"><Icone nome="mais" tam={26} traco={2.4} /></span></button>
-        {(['analise', 'faturas', 'ajustes'] as Tela[]).map(t => <button key={t} className={tela === t ? 'on' : ''} onClick={() => ir(t)}><span className="ic"><Icone nome={TELAS[t].ic} /></span>{CURTO[t] ?? TELAS[t].t}</button>)}
+        <button className={tela === 'agenda' ? 'on' : ''} onClick={() => ir('agenda')}><span className="ic"><Icone nome="calendario" /></span>Agenda</button>
+        <button className={emMais || mais ? 'on' : ''} onClick={() => setMais(true)} aria-haspopup="dialog"><span className="ic"><Icone nome="pontos" /></span>Mais</button>
       </nav>
+
+      {mais && <Sheet onClose={() => setMais(false)} titulo="Mais opções">
+        <div className="mais-grade">
+          {([['faturas', 'cartao', 'Faturas', 'Cartões e lançamentos de cada fatura'], ['parcelas', 'parcelas', 'Parcelas', 'Compras parceladas em andamento'],
+            ['analise', 'grafico', 'Análise', 'Gráficos e comparação entre meses'], ['ajustes', 'ajustes', 'Ajustes', 'Cartões, categorias, conta e avisos']] as const).map(([v, ic, t, d]) =>
+            <button key={v} className={'mais-item' + ((v === tela || (v === 'parcelas' && tela === 'faturas' && subFat === 'parcelas')) ? ' on' : '')} onClick={() => { setMais(false); ir(v); }}>
+              <span className="mi-ic"><Icone nome={ic} tam={22} /></span><b>{t}</b><small>{d}</small>
+            </button>)}
+        </div>
+      </Sheet>}
     </>
   );
 }

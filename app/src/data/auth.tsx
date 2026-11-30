@@ -28,10 +28,18 @@ export const usePessoaLogada = () => { const { estado } = useAuth(); return esta
 
 const normal = (e?: string | null) => (e ?? '').trim().toLowerCase();
 
+// Sessão lembrada no aparelho: abre o app direto (sem esperar o login e a lista de membros);
+// a confirmação acontece por trás e, se a conta não valer mais, volta para a tela de entrar.
+const CHAVE_SESSAO = 'lar-em-dia:sessao';
+type Sessao = { uid: string; email: string; photoURL: string | null; displayName: string | null; pessoa: Pessoa };
+function lerSessao(): Sessao | null { try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO) ?? 'null'); } catch { return null; } }
+function gravarSessao(s: Sessao | null) { try { if (s) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); else localStorage.removeItem(CHAVE_SESSAO); } catch { /* sem armazenamento */ } }
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [membros, setMembros] = useState<Record<string, Pessoa> | null | undefined>(undefined);
   const [erro, setErro] = useState<string>();
+  const [sessao] = useState(lerSessao);
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u); if (!u) setMembros(undefined); }), []);
   useEffect(() => {
@@ -41,7 +49,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   let estado: Estado = { fase: 'carregando' };
-  if (user === null) estado = { fase: 'fora' };
+  // enquanto o Firebase confirma: usa a sessão lembrada (mesma conta)
+  // (só no computador de desenvolvimento: ver as telas sem login, para conferir o layout; não existe no app publicado)
+  const devSemLogin = import.meta.env.DEV && !!sessao && localStorage.getItem('lar-em-dia:dev-sem-login') === '1';
+  if (sessao && (devSemLogin || user === undefined || (user && membros === undefined && user.uid === sessao.uid)))
+    estado = { fase: 'dentro', user: (user ?? (sessao as unknown as User)), pessoa: sessao.pessoa };
+  else if (user === null) estado = { fase: 'fora' };
   else if (user && membros !== undefined) {
     const m = membros ?? {};
     const pessoa = m[normal(user.email)];
@@ -52,6 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       estado = livres.length ? { fase: 'escolher', user, livres } : { fase: 'negado', user };
     }
   }
+
+  const dentro = estado.fase === 'dentro' && user ? { uid: user.uid, email: user.email ?? '', photoURL: user.photoURL, displayName: user.displayName, pessoa: estado.pessoa } : null;
+  const chaveSessao = dentro ? JSON.stringify(dentro) : user === null ? 'fora' : '';
+  useEffect(() => {
+    if (devSemLogin) return;
+    if (chaveSessao === 'fora') gravarSessao(null);
+    else if (chaveSessao) gravarSessao(JSON.parse(chaveSessao) as Sessao);
+    else if (user && membros !== undefined) gravarSessao(null); // conta sem acesso
+  }, [chaveSessao, user, membros, devSemLogin]);
 
   const entrar = async () => {
     setErro(undefined);
@@ -64,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') setErro(traduzir(code, (e as Error).message));
     }
   };
-  const sair = async () => { await signOut(auth); };
+  const sair = async () => { gravarSessao(null); await signOut(auth); };
   const sou = async (p: Pessoa) => {
     if (!user?.email) return;
     // confere de novo no servidor para os dois não escolherem a mesma pessoa ao mesmo tempo

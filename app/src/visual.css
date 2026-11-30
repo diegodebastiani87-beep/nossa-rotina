@@ -340,3 +340,22 @@ html.oculto .num:not(input) { filter: blur(7px); transition: filter .2s; }
 .ag-lidos { display: flex; gap: 14px; flex-wrap: wrap; font-size: .82em; color: var(--text-3); margin-bottom: 12px; }
 .ag-lidos span { display: inline-flex; gap: 5px; align-items: center; }
 .ag-lidos .ok { color: var(--success); font-weight: 600; }
+
+/* barra de baixo enxuta: Início · Gastos · + · Agenda · Mais */
+.bnav { grid-template-columns: 1fr 1fr 72px 1fr 1fr; }
+.bnav button .ic { width: 52px; }
+.bnav .plus .ic, .bnav .plus.on .ic { width: 56px; }
+.mais-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 8px; }
+.mais-item { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: inherit; font: inherit; cursor: pointer; }
+.mais-item b { font-size: 1em; }
+.mais-item small { font-size: .78em; color: var(--text-3); line-height: 1.3; }
+.mais-item.on { border-color: var(--primary); background: var(--primary-soft); }
+.mi-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); margin-bottom: 4px; }
+
+/* esqueleto de carregamento */
+.esq { display: grid; gap: 14px; }
+.esq-l { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.esq-l .esq-b { height: 72px; }
+.esq-b { border-radius: 18px; background: linear-gradient(90deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 60%, var(--border)) 50%, var(--surface) 100%); background-size: 200% 100%; animation: esq 1.2s ease-in-out infinite; }
+@keyframes esq { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .esq-b { animation: none; } }
