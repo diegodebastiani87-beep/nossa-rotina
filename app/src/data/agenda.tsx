@@ -1,18 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { CASA_ID, db, refCasa } from './firebase';
-import { quando, tipoRemarcacao, type Compromisso, type Remarcacao } from '../lib/agenda';
+import { FAMILIA_PADRAO, quando, tipoRemarcacao, type Compromisso, type Remarcacao } from '../lib/agenda';
 
 export const refCompromissos = () => collection(db, 'casas', CASA_ID, 'compromissos');
 export const refLeitura = (chave: string) => doc(db, 'casas', CASA_ID, 'leituras', chave);
 
 interface Agenda { compromissos: Compromisso[]; familia: string[]; carregada: boolean }
-export const AgendaCtx = createContext<Agenda>({ compromissos: [], familia: ['Diego', 'Eliane'], carregada: false });
+export const AgendaCtx = createContext<Agenda>({ compromissos: [], familia: FAMILIA_PADRAO, carregada: false });
 export const useAgenda = () => useContext(AgendaCtx);
 
 export function AgendaProvider({ children }: { children: ReactNode }) {
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
-  const [familia, setFamilia] = useState<string[]>(['Diego', 'Eliane']);
+  const [familia, setFamilia] = useState<string[]>(FAMILIA_PADRAO);
   const [carregada, setCarregada] = useState(false);
   useEffect(() => {
     const u1 = onSnapshot(refCompromissos(), s => { setCompromissos(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Compromisso, 'id'>) }))); setCarregada(true); });
@@ -22,7 +22,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
   return <AgendaCtx.Provider value={{ compromissos, familia, carregada }}>{children}</AgendaCtx.Provider>;
 }
 
-export type DadosComp = Pick<Compromisso, 'titulo' | 'data' | 'hora' | 'interessado' | 'acompanha' | 'local' | 'obs'>;
+export type DadosComp = Pick<Compromisso, 'titulo' | 'data' | 'hora' | 'interessado' | 'interessados' | 'acompanha' | 'local' | 'obs'>;
 
 export async function criarCompromisso(d: DadosComp, por: string) {
   const agora = new Date().toISOString();

@@ -7,7 +7,7 @@ import {
 import { useCasa } from '../data/store';
 import { usePrefs } from '../data/preferencias';
 import {
-  agruparPorDia, fmtQuando, inicioSemana, isoDia, mensagemDoDia, quando, rotuloDia, selo, somaDias, tipoRemarcacao,
+  agruparPorDia, fmtQuando, inicioSemana, isoDia, juntarNomes, mensagemDoDia, paraQuem, quando, rotuloDia, selo, somaDias, tipoRemarcacao,
   type Acompanha, type Compromisso
 } from '../lib/agenda';
 import { Seg, Sheet, useToast } from '../ui/base';
@@ -105,7 +105,8 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
   const { hoje } = useCasa();
   const toast = useToast();
   const [titulo, setTitulo] = useState(c?.titulo ?? '');
-  const [interessado, setInteressado] = useState(c?.interessado ?? '');
+  const [pessoas, setPessoas] = useState<string[]>(c ? paraQuem(c) : []);
+  const alternar = (p: string) => setPessoas(l => (l.includes(p) ? l.filter(x => x !== p) : [...l, p]));
   const [novaPessoa, setNovaPessoa] = useState('');
   const [acompanha, setAcompanha] = useState<Acompanha>(c?.acompanha ?? quem);
   const [data, setData] = useState(c?.data ?? isoDia(hoje));
@@ -118,17 +119,23 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
   const addPessoa = () => {
     const n = novaPessoa.trim();
     if (!n) return;
-    if (!familia.some(f => f.toLowerCase() === n.toLowerCase())) void salvarFamilia([...familia, n]);
-    setInteressado(n); setNovaPessoa('');
+    const existe = familia.find(f => f.toLowerCase() === n.toLowerCase());
+    if (!existe) void salvarFamilia([...familia, n]);
+    const nome = existe ?? n;
+    setPessoas(l => (l.includes(nome) ? l : [...l, nome])); setNovaPessoa('');
   };
 
   const salvar = async () => {
     if (!titulo.trim()) return toast('Diga o que é o compromisso.');
-    const para = interessado || novaPessoa.trim();
-    if (!para) return toast('Escolha para quem é.');
-    if (novaPessoa.trim()) addPessoa();
+    const extra = novaPessoa.trim();
+    if (extra) addPessoa();
+    const lista = extra && !pessoas.some(p => p.toLowerCase() === extra.toLowerCase()) ? [...pessoas, familia.find(f => f.toLowerCase() === extra.toLowerCase()) ?? extra] : pessoas;
+    if (!lista.length) return toast('Escolha para quem é.');
+    // na ordem da lista da família
+    const ordem = (p: string) => { const i = familia.indexOf(p); return i < 0 ? 99 : i; };
+    const para = [...lista].sort((a, b) => ordem(a) - ordem(b));
     if (!data) return toast('Escolha a data.');
-    const d: DadosComp = { titulo: titulo.trim(), data, hora: diaTodo ? '' : hora, interessado: para, acompanha, local: local.trim(), obs: obs.trim() };
+    const d: DadosComp = { titulo: titulo.trim(), data, hora: diaTodo ? '' : hora, interessado: juntarNomes(para), interessados: para, acompanha, local: local.trim(), obs: obs.trim() };
     setSalvando(true);
     try {
       if (c) {
@@ -147,9 +154,9 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
       <h3>{c ? 'Editar compromisso' : 'Novo compromisso'}</h3>
       <div className="sec"><label className="l" htmlFor="agT">O que é</label>
         <input id="agT" className="inp" placeholder="Ex.: Pediatra, reunião da escola, vacina" value={titulo} onChange={e => setTitulo(e.target.value)} autoFocus={!c} /></div>
-      <div className="sec"><label className="l">Para quem é</label>
-        <div className="chips">{familia.map(p => <button key={p} type="button" className={'chip' + (interessado === p ? ' on' : '')} onClick={() => setInteressado(p)}>{p}</button>)}</div>
-        <div className="ag-nova"><input className="inp" placeholder="Outra pessoa (ex.: Maria)" value={novaPessoa} onChange={e => setNovaPessoa(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addPessoa(); }} />
+      <div className="sec"><label className="l">Para quem é <span className="note">(pode marcar mais de um)</span></label>
+        <div className="chips">{familia.map(p => <button key={p} type="button" aria-pressed={pessoas.includes(p)} className={'chip' + (pessoas.includes(p) ? ' on' : '')} onClick={() => alternar(p)}>{pessoas.includes(p) && <Icone nome="check" tam={13} traco={3} />} {p}</button>)}</div>
+        <div className="ag-nova"><input className="inp" placeholder="Outra pessoa (ex.: vovó)" value={novaPessoa} onChange={e => setNovaPessoa(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addPessoa(); }} />
           {novaPessoa.trim() && <button type="button" className="btn sec2 sm" onClick={addPessoa}>Adicionar</button>}</div>
       </div>
       <div className="sec"><label className="l">Quem vai acompanhar</label>

@@ -18,7 +18,8 @@ export interface Compromisso {
   titulo: string;
   data: string;        // AAAA-MM-DD
   hora: string;        // HH:MM ou '' (dia todo)
-  interessado: string; // para quem é (ex.: Maria)
+  interessado: string; // para quem é, em texto (ex.: "Maria Fernanda e João Guilherme"), usado nas listas e nos avisos
+  interessados?: string[]; // as mesmas pessoas separadas (pode ser mais de uma)
   acompanha: Acompanha;
   local?: string;
   obs?: string;
@@ -29,6 +30,13 @@ export interface Compromisso {
   historico?: Remarcacao[];
   lembrete?: string;   // "data hora" para a qual o lembrete de 30 min já foi enviado (robô)
 }
+
+/** Família padrão para "Para quem é" (dá para incluir outras pessoas no formulário). */
+export const FAMILIA_PADRAO = ['Diego', 'Eliane', 'Maria Fernanda', 'João Guilherme'];
+/** "A", "A e B", "A, B e C" */
+export const juntarNomes = (l: string[]) => (l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]);
+/** Pessoas do compromisso (compromissos antigos só têm o texto). */
+export const paraQuem = (c: Pick<Compromisso, 'interessado' | 'interessados'>) => (c.interessados?.length ? c.interessados : c.interessado ? [c.interessado] : []);
 
 export const quando = (c: Pick<Compromisso, 'data' | 'hora'>) => (c.hora ? `${c.data} ${c.hora}` : c.data);
 export const ordenar = (a: Compromisso, b: Compromisso) => (a.data + (a.hora || '00:00')).localeCompare(b.data + (b.hora || '00:00'));

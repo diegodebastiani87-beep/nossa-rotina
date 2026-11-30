@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agruparPorDia, inicioSemana, mensagemDoDia, recebeLembrete, rotuloDia, selo, tipoRemarcacao, type Compromisso } from './agenda';
+import { juntarNomes, paraQuem, agruparPorDia, inicioSemana, mensagemDoDia, recebeLembrete, rotuloDia, selo, tipoRemarcacao, type Compromisso } from './agenda';
 
 const base: Compromisso = { id: 'x', titulo: 'Pediatra', data: '2026-12-03', hora: '14:00', interessado: 'Maria', acompanha: 'Diego', status: 'ativo', criadoPor: 'Eliane', criadoEm: '2026-11-01T10:00:00Z' };
 
@@ -37,5 +37,12 @@ describe('agenda', () => {
     expect(recebeLembrete({ acompanha: 'Diego' }, 'Diego')).toBe(true);
     expect(recebeLembrete({ acompanha: 'Diego' }, 'Eliane')).toBe(false);
     expect(recebeLembrete({ acompanha: 'Ambos' }, 'Eliane')).toBe(true);
+  });
+  it('várias pessoas por compromisso', () => {
+    expect(juntarNomes(['Maria Fernanda'])).toBe('Maria Fernanda');
+    expect(juntarNomes(['Maria Fernanda', 'João Guilherme'])).toBe('Maria Fernanda e João Guilherme');
+    expect(juntarNomes(['Diego', 'Maria Fernanda', 'João Guilherme'])).toBe('Diego, Maria Fernanda e João Guilherme');
+    expect(paraQuem({ interessado: 'Maria' })).toEqual(['Maria']);
+    expect(paraQuem({ interessado: 'A e B', interessados: ['A', 'B'] })).toEqual(['A', 'B']);
   });
 });
