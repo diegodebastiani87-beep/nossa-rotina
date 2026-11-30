@@ -5,7 +5,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { app, CASA_ID, db } from './firebase';
 
 /** Chave pública "Web Push" do projeto (Firebase → Configurações → Cloud Messaging). Pública por natureza. */
-export const VAPID = '';
+export const VAPID = 'BO9282YAqqvV7MJqibN0fBsXiF1LE0oBMICC2BA16NIRubL_GaQqwhMvH70tuv6CdAdL6FP49sU0-HigvHy4Sik';
 
 export type EstadoAvisos = 'sem-suporte' | 'nao-configurado' | 'bloqueado' | 'desligado' | 'ligado';
 
