@@ -161,7 +161,7 @@ export function App() {
         {!carregado ? (
           <Esqueleto />
         ) : <Suspense fallback={<Esqueleto />}>
-          {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} novo={novo} abrirFatura={abrirFatura} />}
+          {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} abrirFatura={abrirFatura} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} />}
           {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} aoSalvar={() => { /* fica na tela para lançar o próximo */ }} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}

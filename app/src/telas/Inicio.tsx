@@ -5,7 +5,7 @@ import { comprasParceladas, itensDoMes, momento, soma, somaDe, type Item } from 
 import { ehCredito, ehReembolso } from '../types';
 import { varsCartao, Icone, IconeCategoria } from '../ui/icones';
 import { corDa, LancSwipe } from './LancRow';
-import type { PresetLancar } from './Lancar';
+import { AgendaInicio } from './AgendaInicio';
 
 
 function Secao({ titulo, acao, onAcao, children }: { titulo: string; acao?: string; onAcao?: () => void; children: ReactNode }) {
@@ -24,8 +24,8 @@ function acumulado(xs: Item[], mes: number, ateDia: number) {
   let s = 0; return porDia.map(v => (s += v));
 }
 
-export function Inicio({ mes, setMes, ir, novo, abrirFatura }: {
-  mes: number; setMes: (m: number) => void; ir: (v: string) => void; novo: (p: PresetLancar) => void; abrirFatura: (cartao: string, mes: number) => void;
+export function Inicio({ mes, setMes, ir, abrirFatura }: {
+  mes: number; setMes: (m: number) => void; ir: (v: string) => void; abrirFatura: (cartao: string, mes: number) => void;
 }) {
   const { gastos, categorias, cartoes, faturaAtual, hoje } = useCasa();
   const mesHoje = hoje.getFullYear() * 12 + hoje.getMonth();
@@ -105,6 +105,9 @@ export function Inicio({ mes, setMes, ir, novo, abrirFatura }: {
   return (
     <div className="home">
       <div className="home-a">
+        {/* agenda: hoje, resto da semana e frase do dia */}
+        <AgendaInicio hoje={hoje} irAgenda={() => ir('agenda')} />
+
         {/* resumo do mês */}
         <div className="resumo-card">
           <div className="rc-top">
@@ -132,14 +135,6 @@ export function Inicio({ mes, setMes, ir, novo, abrirFatura }: {
               <div key={p}><span className={'av ' + c}>{p[0]}</span><div><small>{p} · {tot > 0 ? Math.round(Math.max(0, v) / tot * 100) : 0}%</small><b className="num">{brl(v)}</b></div></div>
             ))}
           </div>
-        </div>
-
-        {/* atalhos */}
-        <div className="atalhos-h">
-          <button onClick={() => novo(null)}><span><Icone nome="mais" /></span>Novo gasto</button>
-          <button onClick={() => novo('parcelado')}><span><Icone nome="parcelas" /></span>Parcelado</button>
-          <button onClick={() => novo('estorno')}><span><Icone nome="estorno" /></span>Estorno</button>
-          <button onClick={() => ir('parcelas')}><span><Icone nome="calendario" /></span>Parcelas</button>
         </div>
 
         <Secao titulo="Faturas" acao="Ver todas" onAcao={() => ir('faturas')}>
