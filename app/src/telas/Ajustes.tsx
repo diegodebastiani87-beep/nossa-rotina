@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
-import { salvarCartoes, salvarCategorias, useCasa } from '../data/store';
+import { salvarApelido, salvarCartoes, salvarCategorias, useCasa } from '../data/store';
 import { refCasa } from '../data/firebase';
 import { useAuth } from '../data/auth';
 import { CORES_SUGERIDAS } from '../data/padroes';
@@ -39,6 +39,31 @@ function AvisosAgenda({ pessoa }: { pessoa: string }) {
   );
 }
 
+/** Nomes trocados em lançamentos vindos do aviso do banco (ex.: ZP*Santos → Santos Sistemas de Segurança). */
+function NomesLembrados() {
+  const { apelidos } = useCasa();
+  const toast = useToast();
+  const lista = Object.entries(apelidos).sort((a, b) => a[1].nome.localeCompare(b[1].nome, 'pt-BR'));
+  if (!lista.length) return null;
+  const esquecer = async (chave: string) => {
+    const antes = apelidos[chave];
+    try { await salvarApelido(chave, null); toast(`"${antes.original}" esquecido`, () => salvarApelido(chave, antes)); }
+    catch (e) { toast('Erro: ' + (e as Error).message); }
+  };
+  return (
+    <div className="card">
+      <h2>Nomes lembrados dos avisos</h2>
+      <p className="note">Quando o aviso do banco trouxer o nome da esquerda, o lançamento já abre com o da direita.</p>
+      {lista.map(([chave, a]) => (
+        <div key={chave} className="apelido-row">
+          <span className="note">{a.original}</span><span>→</span><b>{a.nome}</b>
+          <button className="btn sec2 mini" onClick={() => void esquecer(chave)} aria-label={'Esquecer ' + a.original}>Esquecer</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Ajustes() {
   const [sub, setSub] = useState<'cartoes' | 'categorias' | 'conta'>('cartoes');
   return <>
@@ -67,6 +92,7 @@ function Conta() {
         <p className="note"><b>Para ativar:</b> segure o dedo no ícone do Lar em Dia na tela do celular e toque em <b>Avisos do banco</b>.</p>
         <a className="btn sec2" href={'intent://avisos#Intent;scheme=laremdia;package=br.laremdia.app;S.browser_fallback_url=' + encodeURIComponent(location.href.split('#')[0] + '#ajustes') + ';end'}><Rot ic="sino">Tentar abrir os avisos do banco</Rot></a>
       </div>}
+      <NomesLembrados />
       <div className="card">
         <h2>Quem tem acesso</h2>
         {(['Diego', 'Eliane'] as const).map(p => { const email = Object.keys(membros).find(k => membros[k] === p);

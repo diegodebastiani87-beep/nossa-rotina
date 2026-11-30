@@ -24,6 +24,11 @@ export function nomeBonito(s: string): string {
   return s.toLocaleLowerCase('pt-BR').replace(/(^|[\s/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase('pt-BR'));
 }
 
+/** Chave do nome que chega no aviso: "ZP *SANTOS" e "Zp*Santos" viram "zpsantos" (o mesmo lugar). */
+export function chaveApelido(local: string): string {
+  return local.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 80);
+}
+
 /** Escolhe o cartão cadastrado que combina com o aviso (final do cartão, banco, nome citado; empate → o de quem está usando). */
 export function cartaoDoAviso(cartoes: Cartao[], d: DadosBanco, quem: string): Cartao | undefined {
   const bancoDe = (c: Cartao) => c.banco || bancoDoNome(c.nome)?.id || '';

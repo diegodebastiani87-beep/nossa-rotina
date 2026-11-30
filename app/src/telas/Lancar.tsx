@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { adicionarGastos, useCasa } from '../data/store';
+import { adicionarGastos, salvarApelido, useCasa } from '../data/store';
 import { brl, hojeISO, idxCurto, idxYm, ymIdx } from '../lib/datas';
 import { calcularMesFatura, dividirEmParcelas, gerarParcelas } from '../lib/fatura';
 import { buscarDuplicata, buscarSugestoes, normalizarChave, parcelasPorMes, type Estabelecimento } from '../lib/consultas';
@@ -9,12 +9,12 @@ import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { GraficoParcelas } from './Parcelas';
 import { usePrefs } from '../data/preferencias';
 import { CartaoMini } from '../ui/cartao';
-import { cartaoDoAviso, enderecoFechar, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
+import { cartaoDoAviso, chaveApelido, enderecoFechar, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
 
 export type PresetLancar = 'parcelado' | 'estorno' | null;
 
 export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false }: { aoSalvar: () => void; preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean }) {
-  const { categorias, cartoes, gastos, estabelecimentos, faturaAtual } = useCasa();
+  const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos } = useCasa();
   const toast = useToast();
   const prefs = usePrefs();
   const [quem, setQuem] = useState<Pessoa>(prefs.quem);
@@ -72,9 +72,21 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     avisoAplicado.current = true;
     const cc = cartaoDoAviso(cartoes, aviso, prefs.quem);
     if (cc && !aviso.debito) setCartao(cc.nome);
-    const e = buscarSugestoes(estabelecimentos, aviso.local)[0];
-    if (e) { setDesc(e.nome); if (e.categoria && categorias.some(x => x.nome === e.categoria)) { setCategoria(e.categoria); setSub(e.subcategoria ?? ''); } }
-  }, [aviso, cartoes, estabelecimentos, categorias, prefs.quem]);
+    // nome lembrado (ex.: "ZP*Santos" já foi lançado como "Santos Sistemas de Segurança") vale mais que a busca aproximada
+    const apelido = apelidos[chaveApelido(aviso.local)]?.nome;
+    const e = apelido ? estabelecimentos.get(normalizarChave(apelido)) : buscarSugestoes(estabelecimentos, aviso.local)[0];
+    if (apelido) setDesc(apelido);
+    if (e) { if (!apelido) setDesc(e.nome); if (e.categoria && categorias.some(x => x.nome === e.categoria)) { setCategoria(e.categoria); setSub(e.subcategoria ?? ''); } }
+  }, [aviso, cartoes, estabelecimentos, categorias, prefs.quem, apelidos]);
+
+  // guarda o nome escolhido para o nome do aviso; se voltou ao nome do banco, esquece o apelido
+  const lembrarNome = (local: string, nome: string) => {
+    const chave = chaveApelido(local);
+    if (!chave) return;
+    const novo = chaveApelido(nome) === chave ? '' : nome;
+    if ((apelidos[chave]?.nome ?? '') === novo) return;
+    salvarApelido(chave, novo ? { nome: novo, original: local } : null).catch(() => { /* só a memória do nome; o lançamento já foi salvo */ });
+  };
 
   const aplicar = (e: Estabelecimento) => {
     setDesc(e.nome); setSugAberta(false);
@@ -104,6 +116,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     setSalvando(true);
     try {
       const desfazer = await adicionarGastos(novos);
+      if (aviso && doAviso) lembrarNome(aviso.local, desc.trim());
       const outro = quem === 'Diego' ? 'Eliane' : 'Diego';
       const msg = reemb ? 'Estorno lançado' : novos.length > 1 ? `${novos.length} parcelas criadas. ${outro} já vê.` : `Gasto lançado. ${outro} já vê.`;
       limpar(); aoSalvar();
@@ -125,7 +138,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
 
   return (
     <div className="card">
-      {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve.</span></div>}
+      {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}
       <div className="sec">
         <div className="sec-t"><span className="n">1</span>Quem gastou</div>
         <Seg className="tog" valor={quem} opcoes={PESSOAS.map(p => [p, <PessoaRot key={p} p={p} tam={22} />])} onChange={setQuem} />

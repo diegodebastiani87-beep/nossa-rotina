@@ -379,3 +379,9 @@ html.oculto .num:not(input) { filter: blur(7px); transition: filter .2s; }
 .ai-frase { margin-top: 12px; padding: 12px 12px 10px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 14%, transparent), color-mix(in srgb, var(--primary) 10%, transparent)); }
 .ai-frase p { margin: 0 0 6px; font-size: .95em; line-height: 1.45; user-select: text; -webkit-user-select: text; }
 .ai-frase button { display: inline-flex; gap: 6px; align-items: center; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; font-size: .85em; cursor: pointer; padding: 2px 0; }
+
+/* nomes lembrados dos avisos do banco (Ajustes → Conta) */
+.apelido-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.apelido-row:last-child { border-bottom: 0; }
+.apelido-row > span, .apelido-row > b { overflow-wrap: anywhere; }
+.apelido-row .btn.mini { padding: 6px 10px; font-size: .8em; min-height: 0; }

@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db, refCasa, refGastos } from './firebase';
 import { CARTOES_PADRAO, CATEGORIAS_PADRAO, cartoesDe, categoriasDe } from './padroes';
 import type { Cartao, Categoria, Gasto, NovoGasto } from '../types';
 import { montarEstabelecimentos, type Estabelecimento } from '../lib/consultas';
 import { mesFaturaPadrao } from '../lib/fatura';
 
+export interface Apelido { nome: string; original: string }
 export type Status = 'conectando' | 'online' | 'offline' | 'erro';
 
 interface Casa {
@@ -16,6 +17,8 @@ interface Casa {
   cartoes: Cartao[];
   gastos: Gasto[];
   estabelecimentos: Map<string, Estabelecimento>;
+  /** Nome que chega no aviso do banco (chaveApelido) → nome que a família usa. Ex.: zpsantos → Santos Sistemas de Segurança. */
+  apelidos: Record<string, Apelido>;
   hoje: Date;
   /** Fatura "da vez" (índice de mês), regra do app original. */
   faturaAtual: number;
@@ -28,6 +31,7 @@ export function CasaProvider({ children }: { children: ReactNode }) {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [gastos, setGastos] = useState<Gasto[]>([]);
+  const [apelidos, setApelidos] = useState<Record<string, Apelido>>({});
   const [status, setStatus] = useState<Status>('conectando');
   const [erro, setErro] = useState<string>();
   const [carregado, setCarregado] = useState(false);
@@ -44,6 +48,7 @@ export function CasaProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const u1 = onSnapshot(refCasa(), async snap => {
       const d = snap.data();
+      setApelidos((d?.apelidos as Record<string, Apelido> | undefined) ?? {});
       if (!snap.exists() || !d?.categorias || !d?.cartoes) {
         // mesmo comportamento do app original: cria os padrões só se faltarem
         if (!snap.metadata.fromCache) await setDoc(refCasa(), { ...(d?.categorias ? {} : { categorias: CATEGORIAS_PADRAO }), ...(d?.cartoes ? {} : { cartoes: CARTOES_PADRAO }) }, { merge: true });
@@ -62,10 +67,10 @@ export function CasaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const valor = useMemo<Casa>(() => ({
-    carregado, status, erro, categorias, cartoes, gastos, hoje,
+    carregado, status, erro, categorias, cartoes, gastos, hoje, apelidos,
     estabelecimentos: montarEstabelecimentos(gastos),
     faturaAtual: mesFaturaPadrao(hoje, cartoes)
-  }), [carregado, status, erro, categorias, cartoes, gastos, hoje]);
+  }), [carregado, status, erro, categorias, cartoes, gastos, hoje, apelidos]);
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }
@@ -114,3 +119,6 @@ export async function trocarFatura(g: Gasto, para: string, motivo: string) {
 
 export const salvarCategorias = (categorias: Categoria[]) => setDoc(refCasa(), { categorias }, { merge: true });
 export const salvarCartoes = (cartoes: Cartao[]) => setDoc(refCasa(), { cartoes }, { merge: true });
+/** Lembra (ou esquece, com nome vazio) o nome escolhido para um nome que chega no aviso do banco. */
+export const salvarApelido = (chave: string, a: Apelido | null) =>
+  updateDoc(refCasa(), { ['apelidos.' + chave]: a ?? deleteField() });
