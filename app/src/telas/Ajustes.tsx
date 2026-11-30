@@ -8,6 +8,36 @@ import type { Cartao, Categoria } from '../types';
 import { Seg, useToast } from '../ui/base';
 import { BANCOS, bancoDoNome, Icone, PessoaRot, Rot } from '../ui/icones';
 import { CartaoMini, CartaoPrevia, EscolherBanco } from '../ui/cartao';
+import { estadoAvisos, ligarAvisos, type EstadoAvisos } from '../data/push';
+
+/** Liga as notificações da agenda (resumo da semana/dia e lembrete de 30 min) neste aparelho. */
+function AvisosAgenda({ pessoa }: { pessoa: string }) {
+  const toast = useToast();
+  const [st, setSt] = useState<EstadoAvisos | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { void estadoAvisos().then(setSt); }, []);
+  const ligar = async () => {
+    setOcupado(true);
+    try { await ligarAvisos(pessoa); toast('Avisos da agenda ligados neste aparelho'); }
+    catch (e) { toast('Não foi possível ligar: ' + (e as Error).message); }
+    finally { setOcupado(false); setSt(await estadoAvisos()); }
+  };
+  const txt: Record<EstadoAvisos, string> = {
+    'sem-suporte': 'Este navegador não recebe notificações. No Android, use o app instalado.',
+    'nao-configurado': 'Falta terminar a configuração no Firebase (chave de notificações).',
+    bloqueado: 'As notificações estão bloqueadas. Libere nas configurações do celular para o Lar em Dia e volte aqui.',
+    desligado: 'Receba o resumo da semana (segunda, 08:00), o resumo do dia (08:00) e o lembrete 30 min antes.',
+    ligado: 'Ligados neste aparelho: resumo da semana (segunda, 08:00), do dia (08:00) e lembrete 30 min antes.'
+  };
+  return (
+    <div className="card">
+      <h2>Avisos da agenda</h2>
+      <p className="note">{st ? txt[st] : 'Verificando…'}</p>
+      {(st === 'desligado' || st === 'ligado') && <button className={'btn' + (st === 'ligado' ? ' sec2' : '')} disabled={ocupado} onClick={() => void ligar()}>
+        <Rot ic="sino">{ocupado ? 'Ligando…' : st === 'ligado' ? 'Registrar de novo' : 'Ligar avisos neste aparelho'}</Rot></button>}
+    </div>
+  );
+}
 
 export function Ajustes() {
   const [sub, setSub] = useState<'cartoes' | 'categorias' | 'conta'>('cartoes');
@@ -30,6 +60,7 @@ function Conta() {
         <div><b>{pessoa}</b><div className="note">{user.email}</div></div>
         <button className="btn sec2" onClick={() => void sair()}><Rot ic="esq">Sair da conta</Rot></button>
       </div>
+      <AvisosAgenda pessoa={pessoa} />
       {/Android/i.test(navigator.userAgent) && <div className="card">
         <h2>Lançar a partir do banco</h2>
         <p className="note">No app Android, quando o banco ou a carteira do Google avisarem uma compra, aparece "Lançar R$ X?" e o lançamento já abre preenchido.</p>

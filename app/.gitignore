@@ -2,3 +2,7 @@ node_modules
 dist
 *.local
 .vite
+
+# prévia local (não publicar)
+demo-agenda.html
+src/demo/

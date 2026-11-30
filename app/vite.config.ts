@@ -32,6 +32,8 @@ export default defineConfig({
       workbox: {
         // o Firestore tem cache offline próprio; aqui só o "casco" do app fica guardado
         navigateFallback: 'index.html',
+        // avisos da agenda (push): public/push-sw.js
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
       }
     })

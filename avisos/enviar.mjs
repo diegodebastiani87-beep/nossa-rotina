@@ -1,0 +1,140 @@
+// Robô dos avisos da agenda do Lar em Dia. Roda no GitHub Actions a cada 5 minutos (.github/workflows/avisos-agenda.yml).
+//  - segunda, a partir das 08:00: resumo da semana (com os de hoje em destaque) para os dois
+//  - outros dias, a partir das 08:00: resumo do dia + bom dia para os dois (mesmo sem compromissos)
+//  - 30 min antes de cada compromisso com horário: lembrete para quem acompanha
+// Cada envio fica registrado em casas/{casa}/envios (resumos) ou no próprio compromisso (lembrete), para não repetir.
+// Uso: CONTA_SERVICO='<json>' node enviar.mjs            (normal)
+//      ... node enviar.mjs --teste                         (manda um aviso de teste para todos os aparelhos)
+//      ... node enviar.mjs --simular "2026-12-07 08:01"    (mostra o que mandaria nesse horário, sem enviar)
+import { readFileSync } from 'node:fs';
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
+
+const CASA = 'diego-eliane-2025-x7k9';
+const SITE = 'https://diegodebastiani87-beep.github.io/nossa-rotina/v2/';
+const FUSO = 'America/Sao_Paulo';
+const HORA_RESUMO = '08:00', LIMITE_RESUMO = '12:00'; // se o robô atrasar, ainda manda até o meio-dia
+const MENSAGENS = JSON.parse(readFileSync(new URL('../app/src/data/bom-dia.json', import.meta.url), 'utf8'));
+
+const args = process.argv.slice(2);
+const TESTE = args.includes('--teste');
+const iSim = args.indexOf('--simular');
+const SIMULAR = iSim >= 0 ? args[iSim + 1] : null;
+
+// ---------- datas no fuso de Brasília ----------
+function agoraLocal() {
+  if (SIMULAR) { const [d, h] = SIMULAR.split(' '); return { dia: d, hora: h, ms: Date.parse(`${d}T${h}:00-03:00`) }; }
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { dia: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}`, ms: Date.now() };
+}
+const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const diaSemana = iso => new Date(iso + 'T12:00:00Z').getUTCDay(); // 0 = domingo
+const msDe = (dia, hora) => Date.parse(`${dia}T${hora}:00-03:00`); // Brasília sem horário de verão
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const ddmm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+function mensagemDoDia(iso) {
+  const d = new Date(iso + 'T12:00:00Z');
+  const diaDoAno = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5);
+  return MENSAGENS[(diaDoAno + d.getUTCFullYear()) % MENSAGENS.length];
+}
+const linha = c => `${c.hora || 'dia todo'} · ${c.titulo} (${c.interessado}${c.acompanha === 'Ambos' ? ', os dois' : ', ' + c.acompanha})`;
+const ordenar = (a, b) => (a.data + (a.hora || '00:00')).localeCompare(b.data + (b.hora || '00:00'));
+
+// ---------- Firebase ----------
+const conta = process.env.CONTA_SERVICO;
+if (!conta) { console.error('Falta o segredo CONTA_SERVICO (chave da conta de serviço do Firebase).'); process.exit(1); }
+initializeApp({ credential: cert(JSON.parse(conta)) });
+const db = getFirestore();
+const casa = db.collection('casas').doc(CASA);
+
+async function aparelhos(filtro = () => true) {
+  const s = await casa.collection('dispositivos').get();
+  return s.docs.map(d => ({ id: d.id, ...d.data() })).filter(filtro);
+}
+
+async function enviar(lista, msg) {
+  if (!lista.length) { console.log('  (nenhum aparelho registrado)'); return 0; }
+  if (SIMULAR) { console.log(`  → ${lista.map(a => a.pessoa).join(', ')}: ${msg.titulo} | ${msg.corpo.replace(/\n/g, ' / ')}`); return lista.length; }
+  const r = await getMessaging().sendEach(lista.map(a => ({
+    token: a.token,
+    data: { titulo: msg.titulo, corpo: msg.corpo, url: SITE + msg.rota, tag: msg.tag },
+    webpush: { headers: { Urgency: 'high', TTL: String(msg.ttl ?? 4 * 3600) } }
+  })));
+  let ok = 0;
+  await Promise.all(r.responses.map(async (x, i) => {
+    if (x.success) { ok++; return; }
+    const cod = x.error?.code ?? '';
+    console.log(`  falhou para ${lista[i].pessoa}: ${cod}`);
+    // aparelho desinstalado / registro vencido: remove para não tentar de novo
+    if (cod.includes('registration-token-not-registered') || cod.includes('invalid-registration-token') || cod.includes('invalid-argument'))
+      await casa.collection('dispositivos').doc(lista[i].id).delete();
+  }));
+  console.log(`  enviado para ${ok}/${lista.length} aparelho(s)`);
+  return ok;
+}
+
+/** Marca o envio de forma atômica; devolve false se já tinha sido feito (evita duplicar se dois robôs rodarem juntos). */
+async function marcar(chave) {
+  if (SIMULAR) return true;
+  try { await casa.collection('envios').doc(chave).create({ em: new Date().toISOString() }); return true; }
+  catch (e) { if (String(e.code) === '6' || /already exists/i.test(e.message)) return false; throw e; }
+}
+
+// ---------- principal ----------
+const agora = agoraLocal();
+console.log(`Agora em Brasília: ${agora.dia} ${agora.hora}${SIMULAR ? ' (simulação)' : ''}`);
+
+if (TESTE) {
+  await enviar(await aparelhos(), { titulo: 'Teste do Lar em Dia', corpo: 'Se você está vendo isto, os avisos da agenda estão funcionando.', rota: `#agenda?resumo=dia&d=${agora.dia}`, tag: 'teste' });
+  process.exit(0);
+}
+
+const fimSemana = somaDias(agora.dia, 7);
+const comps = (await casa.collection('compromissos').where('data', '>=', agora.dia).where('data', '<=', fimSemana).get())
+  .docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.status === 'ativo').sort(ordenar);
+
+// 1) resumo (semana na segunda, dia nos outros dias)
+if (agora.hora >= HORA_RESUMO && agora.hora < LIMITE_RESUMO) {
+  const segunda = diaSemana(agora.dia) === 1;
+  const chave = (segunda ? 'semana-' : 'dia-') + agora.dia;
+  if (await marcar(chave)) {
+    const hoje = comps.filter(c => c.data === agora.dia);
+    let msg;
+    if (segunda) {
+      const semana = comps.filter(c => c.data <= somaDias(agora.dia, 6));
+      const linhas = semana.slice(0, 6).map(c => (c.data === agora.dia ? '★ hoje ' : `${DIAS[diaSemana(c.data)]} ${ddmm(c.data)} `) + linha(c));
+      msg = {
+        titulo: semana.length ? `Bom dia! Semana com ${semana.length} compromisso${semana.length > 1 ? 's' : ''}` : 'Bom dia! Semana livre na agenda',
+        corpo: semana.length ? linhas.join('\n') + (semana.length > 6 ? `\n+ ${semana.length - 6}` : '') + (hoje.length ? '' : '\nHoje está livre.') : mensagemDoDia(agora.dia),
+        rota: `#agenda?resumo=semana&d=${agora.dia}`, tag: chave
+      };
+    } else {
+      msg = {
+        titulo: hoje.length ? `Bom dia! Hoje: ${hoje.length} compromisso${hoje.length > 1 ? 's' : ''}` : 'Bom dia! Hoje está livre',
+        corpo: hoje.length ? hoje.slice(0, 5).map(linha).join('\n') : mensagemDoDia(agora.dia),
+        rota: `#agenda?resumo=dia&d=${agora.dia}`, tag: chave
+      };
+    }
+    console.log(`Resumo ${chave}:`);
+    await enviar(await aparelhos(), msg);
+  }
+}
+
+// 2) lembretes 30 min antes (janela de 35 min para cobrir atraso do robô)
+for (const c of comps) {
+  if (!c.hora) continue;
+  const falta = (msDe(c.data, c.hora) - agora.ms) / 60000;
+  const alvo = `${c.data} ${c.hora}`;
+  if (falta <= 0 || falta > 35 || c.lembrete === alvo) continue;
+  console.log(`Lembrete: ${c.titulo} (${alvo}, faltam ${Math.round(falta)} min)`);
+  const lista = await aparelhos(a => c.acompanha === 'Ambos' || a.pessoa === c.acompanha);
+  await enviar(lista, {
+    titulo: `Em ${Math.max(1, Math.round(falta))} min: ${c.titulo}`,
+    corpo: `${c.hora} · para ${c.interessado}${c.local ? ' · ' + c.local : ''}${c.acompanha === 'Ambos' ? ' · os dois' : ''}`,
+    rota: `#agenda?ver=${c.id}`, tag: 'lembrete-' + c.id, ttl: 3600
+  });
+  if (!SIMULAR) await casa.collection('compromissos').doc(c.id).update({ lembrete: alvo });
+}
+console.log('Pronto.');

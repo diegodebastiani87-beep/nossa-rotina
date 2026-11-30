@@ -8,6 +8,7 @@ import { AcoesProvider } from './telas/Acoes';
 import { PrefsProvider } from './data/preferencias';
 import { AuthProvider, useAuth } from './data/auth';
 import { Entrar } from './telas/Entrar';
+import { AgendaProvider } from './data/agenda';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './visual.css';
@@ -22,9 +23,11 @@ function Portao() {
   return (
     <CasaProvider>
       <PrefsProvider>
-        <AcoesProvider>
-          <App />
-        </AcoesProvider>
+        <AgendaProvider>
+          <AcoesProvider>
+            <App />
+          </AcoesProvider>
+        </AgendaProvider>
       </PrefsProvider>
     </CasaProvider>
   );
