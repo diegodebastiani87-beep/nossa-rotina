@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Baixar o robô (branch v2)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: v2
           sparse-checkout-cone-mode: false
@@ -31,7 +31,7 @@ jobs:
             app/src/data/bom-dia.json
 
       - name: Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
