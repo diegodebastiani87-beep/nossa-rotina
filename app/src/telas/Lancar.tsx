@@ -9,12 +9,12 @@ import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { GraficoParcelas } from './Parcelas';
 import { usePrefs } from '../data/preferencias';
 import { CartaoMini } from '../ui/cartao';
-import { cartaoDoAviso, chaveApelido, enderecoFechar, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
+import { acharApelido, cartaoDoAviso, chaveApelido, enderecoFechar, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
 
 export type PresetLancar = 'parcelado' | 'estorno' | null;
 
 export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false }: { aoSalvar: () => void; preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean }) {
-  const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos } = useCasa();
+  const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos, carregado } = useCasa();
   const toast = useToast();
   const prefs = usePrefs();
   const [quem, setQuem] = useState<Pessoa>(prefs.quem);
@@ -42,6 +42,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   const nRef = useRef<HTMLInputElement>(null);
   const [doAviso, setDoAviso] = useState(!!aviso);
   const avisoAplicado = useRef(false);
+  const catManual = useRef(false);
 
   // "Quem gastou" vem marcado com quem está usando o app (com o login Google, será o dono da conta).
   // Dá para trocar no lançamento; depois de salvar volta para quem está usando.
@@ -62,22 +63,36 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   const vps = n > 1 ? dividirEmParcelas(total, n) : [total];
   const ultimo = prim + (n - kEf);
   const subs = categorias.find(x => x.nome === categoria)?.subs ?? [];
+  // locais já usados pela chave do nome ("Santos Sistemas de Segurança", "SANTOS SISTEMAS DE SEGURANÇA" → o mesmo); empate fica com o mais usado
+  const porChave = useMemo(() => {
+    const m = new Map<string, Estabelecimento>();
+    for (const e of estabelecimentos.values()) { const k = chaveApelido(e.nome); const j = m.get(k); if (k && (!j || e.count > j.count)) m.set(k, e); }
+    return m;
+  }, [estabelecimentos]);
   const sugestoes = useMemo(() => buscarSugestoes(estabelecimentos, desc), [estabelecimentos, desc]);
   const atalhos = useMemo(() => [...estabelecimentos.values()].filter(e => e.categoria && e.count >= 2).sort((a, b) => b.count - a.count).slice(0, 6), [estabelecimentos]);
   const compromisso = useMemo(() => parcelasPorMes(gastos), [gastos]);
 
   // aviso do banco: escolhe o cartão e, se o local já foi usado antes, traz a categoria de sempre
+  // (espera os lançamentos carregarem: sem eles não há "categoria de sempre" para sugerir)
   useEffect(() => {
-    if (!aviso || avisoAplicado.current || !cartoes.length) return;
+    if (!aviso || avisoAplicado.current || !cartoes.length || !carregado) return;
     avisoAplicado.current = true;
     const cc = cartaoDoAviso(cartoes, aviso, prefs.quem);
     if (cc && !aviso.debito) setCartao(cc.nome);
-    // nome lembrado (ex.: "ZP*Santos" já foi lançado como "Santos Sistemas de Segurança") vale mais que a busca aproximada
-    const apelido = apelidos[chaveApelido(aviso.local)]?.nome;
-    const e = apelido ? estabelecimentos.get(normalizarChave(apelido)) : buscarSugestoes(estabelecimentos, aviso.local)[0];
-    if (apelido) setDesc(apelido);
-    if (e) { if (!apelido) setDesc(e.nome); if (e.categoria && categorias.some(x => x.nome === e.categoria)) { setCategoria(e.categoria); setSub(e.subcategoria ?? ''); } }
-  }, [aviso, cartoes, estabelecimentos, categorias, prefs.quem, apelidos]);
+    // nome lembrado (ex.: "ZP*Santos" já foi lançado como "Santos Sistemas de Segurança") vale mais que a busca aproximada;
+    // a categoria vem do efeito abaixo, que olha o nome escolhido
+    const apelido = acharApelido(apelidos, aviso.local)?.nome;
+    const e = apelido ? null : porChave.get(chaveApelido(aviso.local)) ?? buscarSugestoes(estabelecimentos, aviso.local)[0];
+    if (apelido) setDesc(apelido); else if (e) setDesc(e.nome);
+  }, [aviso, cartoes, estabelecimentos, porChave, carregado, prefs.quem, apelidos]);
+
+  // nome igual a um local já usado → traz a categoria de sempre (até a pessoa escolher outra categoria)
+  useEffect(() => {
+    if (catManual.current) return;
+    const e = porChave.get(chaveApelido(desc));
+    if (e?.categoria && categorias.some(x => x.nome === e.categoria)) { setCategoria(e.categoria); setSub(e.subcategoria ?? ''); }
+  }, [desc, porChave, categorias]);
 
   // guarda o nome escolhido para o nome do aviso; se voltou ao nome do banco, esquece o apelido
   const lembrarNome = (local: string, nome: string) => {
@@ -97,7 +112,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
 
   const limpar = () => {
     setCentavos(0); setDesc(''); setObs(''); setVerObs(false); setSub(''); setParcelado(false); setNTxt(''); setModoValor('total');
-    setAndamento(false); setReemb(false); setMesManual(null); setDup(null); setQuem(prefs.quem); setDoAviso(false);
+    setAndamento(false); setReemb(false); setMesManual(null); setDup(null); setQuem(prefs.quem); setDoAviso(false); catManual.current = false;
   };
 
   const salvar = async (forcar = false) => {
@@ -174,7 +189,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
         </div>
         {!desc && atalhos.length > 0 && <div className="atalhos">{atalhos.map(a => <button key={a.nome} type="button" onClick={() => aplicar(a)}>{a.nome}</button>)}</div>}
         <div className="row2 st" style={{ marginTop: 12 }}>
-          <div><label className="l" htmlFor="cat">Categoria</label><select className="inp" id="cat" value={categoria} onChange={e => { setCategoria(e.target.value); setSub(''); }}>{categorias.map(x => <option key={x.nome}>{x.nome}</option>)}</select></div>
+          <div><label className="l" htmlFor="cat">Categoria</label><select className="inp" id="cat" value={categoria} onChange={e => { catManual.current = true; setCategoria(e.target.value); setSub(''); }}>{categorias.map(x => <option key={x.nome}>{x.nome}</option>)}</select></div>
           <div><label className="l" htmlFor="sub">Subcategoria</label><select className="inp" id="sub" value={sub} onChange={e => setSub(e.target.value)}><option value="">—</option>{subs.map(s => <option key={s}>{s}</option>)}</select></div>
         </div>
         <button type="button" className="linkbtn" aria-expanded={verObs} onClick={() => setVerObs(!verObs)}>{verObs ? '− Ocultar detalhes' : '+ Adicionar detalhes (opcional)'}</button>

@@ -29,6 +29,22 @@ export function chaveApelido(local: string): string {
   return local.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 80);
 }
 
+/** "Shopee*SHOPEE*Boracomp" → "shopeeshopee": a loja sem o vendedor do fim (só com 3 ou mais partes, para "ZP*Santos" não virar só "zp"). */
+function chaveLoja(local: string): string {
+  const partes = local.split('*').map(p => p.trim()).filter(Boolean);
+  if (partes.length < 3) return '';
+  const k = chaveApelido(partes.slice(0, -1).join(' '));
+  return k.length >= 5 ? k : '';
+}
+
+/** Nome lembrado para o local do aviso: o mesmo nome exato, ou a mesma loja com outro vendedor. */
+export function acharApelido<T extends { nome: string; original: string }>(apelidos: Record<string, T>, local: string): T | undefined {
+  const exato = apelidos[chaveApelido(local)];
+  if (exato) return exato;
+  const loja = chaveLoja(local);
+  return loja ? Object.values(apelidos).find(a => chaveLoja(a.original) === loja) : undefined;
+}
+
 /** Escolhe o cartão cadastrado que combina com o aviso (final do cartão, banco, nome citado; empate → o de quem está usando). */
 export function cartaoDoAviso(cartoes: Cartao[], d: DadosBanco, quem: string): Cartao | undefined {
   const bancoDe = (c: Cartao) => c.banco || bancoDoNome(c.nome)?.id || '';
