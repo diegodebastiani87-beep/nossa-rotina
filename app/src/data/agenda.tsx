@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
-import { CASA_ID, db, refCasa } from './firebase';
+import { collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
+import { CASA_ID, db, refCasa, semEsperar } from './firebase';
 import { FAMILIA_PADRAO, quando, tipoRemarcacao, type Compromisso, type Remarcacao } from '../lib/agenda';
 
 export const refCompromissos = () => collection(db, 'casas', CASA_ID, 'compromissos');
@@ -26,26 +26,28 @@ export type DadosComp = Pick<Compromisso, 'titulo' | 'data' | 'hora' | 'interess
 
 export async function criarCompromisso(d: DadosComp, por: string) {
   const agora = new Date().toISOString();
-  return addDoc(refCompromissos(), { ...d, status: 'ativo', criadoPor: por, criadoEm: agora, atualizadoEm: agora, historico: [] });
+  const ref = doc(refCompromissos()); // id criado no aparelho: funciona sem internet
+  await semEsperar(setDoc(ref, { ...d, status: 'ativo', criadoPor: por, criadoEm: agora, atualizadoEm: agora, historico: [] }));
+  return ref;
 }
 
 export const editarCompromisso = (id: string, d: Partial<DadosComp>) =>
-  updateDoc(doc(refCompromissos(), id), { ...d, atualizadoEm: new Date().toISOString() });
+  semEsperar(updateDoc(doc(refCompromissos(), id), { ...d, atualizadoEm: new Date().toISOString() }));
 
 /** Muda a data/hora guardando de onde veio (adiantado ou remarcado). */
 export async function remarcarCompromisso(c: Compromisso, data: string, hora: string, motivo: string, por: string) {
   const de = quando(c), para = quando({ data, hora });
   const r: Remarcacao = { de, para, tipo: tipoRemarcacao(de, para), por, em: new Date().toISOString(), ...(motivo.trim() ? { motivo: motivo.trim() } : {}) };
-  await updateDoc(doc(refCompromissos(), c.id), { data, hora, historico: [...(c.historico ?? []), r], atualizadoEm: r.em });
+  await semEsperar(updateDoc(doc(refCompromissos(), c.id), { data, hora, historico: [...(c.historico ?? []), r], atualizadoEm: r.em }));
   return r;
 }
 
-export const mudarStatus = (id: string, status: Compromisso['status']) => updateDoc(doc(refCompromissos(), id), { status, atualizadoEm: new Date().toISOString() });
-export const excluirCompromisso = (id: string) => deleteDoc(doc(refCompromissos(), id));
+export const mudarStatus = (id: string, status: Compromisso['status']) => semEsperar(updateDoc(doc(refCompromissos(), id), { status, atualizadoEm: new Date().toISOString() }));
+export const excluirCompromisso = (id: string) => semEsperar(deleteDoc(doc(refCompromissos(), id)));
 /** Recria com o mesmo id (desfazer a exclusão). */
-export const restaurarCompromisso = (c: Compromisso) => { const { id, ...resto } = c; return setDoc(doc(refCompromissos(), id), resto); };
+export const restaurarCompromisso = (c: Compromisso) => { const { id, ...resto } = c; return semEsperar(setDoc(doc(refCompromissos(), id), resto)); };
 
-export const salvarFamilia = (familia: string[]) => setDoc(refCasa(), { familia }, { merge: true });
+export const salvarFamilia = (familia: string[]) => semEsperar(setDoc(refCasa(), { familia }, { merge: true }));
 
 /** Confirma a leitura do resumo (semana ou dia). */
-export const confirmarLeitura = (chave: string, pessoa: string) => setDoc(refLeitura(chave), { [pessoa]: new Date().toISOString() }, { merge: true });
+export const confirmarLeitura = (chave: string, pessoa: string) => semEsperar(setDoc(refLeitura(chave), { [pessoa]: new Date().toISOString() }, { merge: true }));

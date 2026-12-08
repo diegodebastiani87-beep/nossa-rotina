@@ -133,7 +133,9 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
       const desfazer = await adicionarGastos(novos);
       if (aviso && doAviso) lembrarNome(aviso.local, desc.trim());
       const outro = quem === 'Diego' ? 'Eliane' : 'Diego';
-      const msg = reemb ? 'Estorno lançado' : novos.length > 1 ? `${novos.length} parcelas criadas. ${outro} já vê.` : `Gasto lançado. ${outro} já vê.`;
+      const semNet = navigator.onLine === false;
+      const msg = semNet ? (reemb ? 'Estorno guardado' : novos.length > 1 ? `${novos.length} parcelas guardadas` : 'Gasto guardado') + '. Sem internet: sobe sozinho quando a conexão voltar.'
+        : reemb ? 'Estorno lançado' : novos.length > 1 ? `${novos.length} parcelas criadas. ${outro} já vê.` : `Gasto lançado. ${outro} já vê.`;
       limpar(); aoSalvar();
       toast(msg, desfazer);
       if (fecharAoSalvar) {

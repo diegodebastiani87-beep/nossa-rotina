@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
-import { db, refCasa, refGastos } from './firebase';
+import { db, refCasa, refGastos, semEsperar } from './firebase';
 import { CARTOES_PADRAO, CATEGORIAS_PADRAO, cartoesDe, categoriasDe } from './padroes';
 import type { Cartao, Categoria, Gasto, NovoGasto } from '../types';
 import { montarEstabelecimentos, type Estabelecimento } from '../lib/consultas';
@@ -83,16 +83,16 @@ const semId = (g: Gasto): SemId => { const { id: _id, ...resto } = g; return res
 export async function adicionarGastos(novos: NovoGasto[]) {
   const b = writeBatch(db);
   const refs = novos.map(n => { const r = doc(refGastos()); b.set(r, { ...n, criadoEm: serverTimestamp() }); return r; });
-  await b.commit();
-  return async () => { const d = writeBatch(db); refs.forEach(r => d.delete(r)); await d.commit(); };
+  await semEsperar(b.commit());
+  return async () => { const d = writeBatch(db); refs.forEach(r => d.delete(r)); await semEsperar(d.commit()); };
 }
 
 /** Exclui lançamentos. Devolve uma função que os recria com os mesmos ids (desfazer). */
 export async function excluirGastos(lista: Gasto[]) {
   const b = writeBatch(db);
   lista.forEach(g => b.delete(doc(refGastos(), g.id)));
-  await b.commit();
-  return async () => { const d = writeBatch(db); lista.forEach(g => d.set(doc(refGastos(), g.id), semId(g))); await d.commit(); };
+  await semEsperar(b.commit());
+  return async () => { const d = writeBatch(db); lista.forEach(g => d.set(doc(refGastos(), g.id), semId(g))); await semEsperar(d.commit()); };
 }
 
 /** Troca um conjunto de lançamentos por outro (edição que recalcula parcelas). */
@@ -100,25 +100,25 @@ export async function substituirGastos(antigos: Gasto[], novos: NovoGasto[], cri
   const b = writeBatch(db);
   antigos.forEach(g => b.delete(doc(refGastos(), g.id)));
   novos.forEach(n => b.set(doc(refGastos()), { ...n, criadoEm: criadoEm ?? serverTimestamp(), atualizadoEm: serverTimestamp() }));
-  await b.commit();
+  await semEsperar(b.commit());
 }
 
 export async function atualizarGastos(lista: Gasto[], campos: Partial<SemId>) {
   const b = writeBatch(db);
   lista.forEach(g => b.update(doc(refGastos(), g.id), { ...campos, atualizadoEm: serverTimestamp() }));
-  await b.commit();
+  await semEsperar(b.commit());
 }
 
 export async function trocarFatura(g: Gasto, para: string, motivo: string) {
-  await updateDoc(doc(refGastos(), g.id), {
+  await semEsperar(updateDoc(doc(refGastos(), g.id), {
     mesFatura: para,
     ajusteFatura: { de: g.mesFatura || '', para, motivo, quando: new Date().toISOString() },
     atualizadoEm: serverTimestamp()
-  });
+  }));
 }
 
-export const salvarCategorias = (categorias: Categoria[]) => setDoc(refCasa(), { categorias }, { merge: true });
-export const salvarCartoes = (cartoes: Cartao[]) => setDoc(refCasa(), { cartoes }, { merge: true });
+export const salvarCategorias = (categorias: Categoria[]) => semEsperar(setDoc(refCasa(), { categorias }, { merge: true }));
+export const salvarCartoes = (cartoes: Cartao[]) => semEsperar(setDoc(refCasa(), { cartoes }, { merge: true }));
 /** Lembra (ou esquece, com nome vazio) o nome escolhido para um nome que chega no aviso do banco. */
 export const salvarApelido = (chave: string, a: Apelido | null) =>
-  updateDoc(refCasa(), { ['apelidos.' + chave]: a ?? deleteField() });
+  semEsperar(updateDoc(refCasa(), { ['apelidos.' + chave]: a ?? deleteField() }));

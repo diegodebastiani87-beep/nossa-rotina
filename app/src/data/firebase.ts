@@ -25,3 +25,13 @@ export const db = initializeFirestore(app, {
 
 export const refCasa = () => doc(db, 'casas', CASA_ID);
 export const refGastos = () => collection(db, 'casas', CASA_ID, 'gastos');
+
+/**
+ * Grava sem ficar esperando o servidor. Com o cache local, a gravação já vale na hora (as telas já mostram)
+ * e sobe sozinha quando a internet voltar; esperar a confirmação travava o "Salvando…" quando não havia conexão.
+ * Com internet, espera até 2,5 s para ainda mostrar um erro do servidor (ex.: sem permissão).
+ */
+export async function semEsperar<T>(p: Promise<T>): Promise<void> {
+  p.catch(e => console.error('Gravação recusada pelo servidor:', e));
+  await Promise.race([p, new Promise(r => setTimeout(r, navigator.onLine === false ? 0 : 2500))]);
+}
