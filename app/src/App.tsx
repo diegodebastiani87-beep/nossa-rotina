@@ -31,6 +31,7 @@ export function Esqueleto() {
   );
 }
 import { lerDadosBanco, pedeFechar, type DadosBanco } from './lib/aviso-banco';
+import { esquecerPendente, guardarPendente, lerPendente } from './lib/sessao';
 
 type Tela = 'inicio' | 'lancamentos' | 'lancar' | 'analise' | 'faturas' | 'agenda' | 'ajustes';
 const TELAS: Record<Tela, { t: string; ic: string; mes: boolean }> = {
@@ -70,6 +71,19 @@ function Perfil({ compacto, onClick }: { compacto?: boolean; onClick: () => void
   );
 }
 
+/** O Firebase perdeu a conta neste aparelho: o app segue funcionando e a pessoa entra de novo quando puder, sem perder o que está preenchendo. */
+function Reentrar() {
+  const { estado, entrar, erro } = useAuth();
+  const [ocupado, setOcupado] = useState(false);
+  if (estado.fase !== 'dentro' || !estado.reentrar) return null;
+  return (
+    <div className="aviso warn reentrar">
+      <span>Sua conta Google saiu neste aparelho. Pode continuar lançando e entrar de novo quando quiser.{erro && <><br />{erro}</>}</span>
+      <button className="btn sec2" disabled={ocupado} onClick={() => { setOcupado(true); void entrar().finally(() => setOcupado(false)); }}>Entrar</button>
+    </div>
+  );
+}
+
 export function App() {
   const { carregado, status, erro, hoje, faturaAtual } = useCasa();
   const { oculto, alternarOculto, quem } = usePrefs();
@@ -84,10 +98,13 @@ export function App() {
   const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean }>({ p: null, k: 0 });
 
   useEffect(() => {
+    let abrindo = true;
     const f = () => {
       // toque no aviso "Lançar R$ X?" do APK: abre o lançamento já preenchido e limpa o endereço
-      const aviso = lerDadosBanco(location.hash), fechar = pedeFechar(location.hash);
-      if (aviso || fechar) { setPreset(x => ({ p: null, k: x.k + 1, aviso, fechar })); history.replaceState(null, '', '#lancar'); }
+      // (fica guardado até salvar: se o app recomeçar no meio, por login ou recarga, volta preenchido)
+      const h = location.hash === '#lancar' && abrindo ? lerPendente() ?? '' : location.hash;
+      const aviso = lerDadosBanco(h), fechar = pedeFechar(h);
+      if (aviso || fechar) { guardarPendente(h); setPreset(x => ({ p: null, k: x.k + 1, aviso, fechar })); history.replaceState(null, '', '#lancar'); }
       // notificação da agenda: #agenda?resumo=dia&d=AAAA-MM-DD ou #agenda?ver=ID
       if (location.hash.startsWith('#agenda?')) {
         const q = new URLSearchParams(location.hash.split('?')[1]);
@@ -96,18 +113,21 @@ export function App() {
         else if (v) setAbrirAg({ ver: v });
         history.replaceState(null, '', '#agenda');
       }
-      setTela(lerHash());
+      const t = lerHash();
+      if (t !== 'lancar') esquecerPendente();
+      setTela(t);
     };
-    f();
+    f(); abrindo = false;
     window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f);
   }, []);
   const ir = useCallback((v: string) => {
     if (v === 'parcelas') { setSubFat('parcelas'); v = 'faturas'; } else if (v === 'faturas') setSubFat('faturas');
+    if (v === 'lancar') esquecerPendente();
     if (v === 'lancar') setPreset(p => ({ p: null, k: p.k + 1 }));
     if (location.hash !== '#' + v) location.hash = v; else setTela(v as Tela);
     window.scrollTo({ top: 0 });
   }, []);
-  const novo = (p: PresetLancar) => { setPreset(x => ({ p, k: x.k + 1 })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
+  const novo = (p: PresetLancar) => { esquecerPendente(); setPreset(x => ({ p, k: x.k + 1 })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
   const abrirFatura = (cartao: string, m: number) => { setMesFat(m); setFatAbertas(s => new Set([...s, m + '|' + cartao])); setSubFat('faturas'); ir('faturas'); };
 
   // avisos da agenda e telas extras: só depois da abertura, para não disputar com a primeira tela
@@ -157,13 +177,14 @@ export function App() {
           </div>
         </div>
 
+        <Reentrar />
         {status === 'erro' && <div className="aviso dan" style={{ marginBottom: 14 }}>Não foi possível falar com o banco de dados: {erro}. Confira a internet e recarregue a página.</div>}
         {!carregado ? (
           <Esqueleto />
         ) : <Suspense fallback={<Esqueleto />}>
           {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} abrirFatura={abrirFatura} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} />}
-          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} aoSalvar={() => { /* fica na tela para lançar o próximo */ }} />}
+          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} aoSalvar={esquecerPendente /* fica na tela para lançar o próximo */} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}
           {tela === 'faturas' && <Faturas sub={subFat} setSub={setSubFat} mes={mesFat ?? faturaAtual} setMes={setMesFat} abertas={fatAbertas}
             alternar={k => setFatAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}

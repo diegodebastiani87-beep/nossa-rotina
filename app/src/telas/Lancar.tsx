@@ -48,7 +48,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   // Dá para trocar no lançamento; depois de salvar volta para quem está usando.
   useEffect(() => { setQuem(prefs.quem); }, [prefs.quem]);
   useEffect(() => { if (!categoria && categorias.length) setCategoria(categorias[0].nome); }, [categorias, categoria]);
-  useEffect(() => { if (!cartoes.some(c => c.nome === cartao) && cartoes.length) setCartao(cartoes[0].nome); }, [cartoes, cartao]);
+  useEffect(() => { if (cartoes.length) setCartao(atual => cartoes.some(c => c.nome === atual) ? atual : cartoes[0].nome); }, [cartoes, cartao]);
 
   const cred = pag === 'Cartão Crédito';
   const nNum = parseInt(nTxt);

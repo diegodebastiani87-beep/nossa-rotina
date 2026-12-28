@@ -385,3 +385,8 @@ html.oculto .num:not(input) { filter: blur(7px); transition: filter .2s; }
 .apelido-row:last-child { border-bottom: 0; }
 .apelido-row > span, .apelido-row > b { overflow-wrap: anywhere; }
 .apelido-row .btn.mini { padding: 6px 10px; font-size: .8em; min-height: 0; }
+
+/* aviso para entrar de novo, sem tirar a pessoa do app */
+.reentrar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.reentrar span { flex: 1; min-width: 0; }
+.reentrar .btn { flex: none; width: auto; }
