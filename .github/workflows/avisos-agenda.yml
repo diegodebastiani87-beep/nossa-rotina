@@ -19,7 +19,7 @@ concurrency:
 jobs:
   avisos:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Baixar o robô (branch v2)
         uses: actions/checkout@v5
@@ -44,6 +44,8 @@ jobs:
           # Google Agenda: o ID é público; sem o segredo, o robô só não envia ao Google
           GOOGLE_ID: 358498398037-1dlonpictarmse281s5v651coa06589m.apps.googleusercontent.com
           GOOGLE_SEGREDO: ${{ secrets.GOOGLE_SEGREDO }}
+          # segundos de prontidão entre uma execução e outra (das 6h às 23h): envia ao Google assim que algo muda. Apagar esta linha desliga.
+          ESCUTAR: 265
           MODO: ${{ github.event.inputs.modo || 'normal' }}
         run: |
           if [ -z "$CONTA_SERVICO" ]; then echo "::warning::Falta o segredo CONTA_SERVICO; nada a fazer."; exit 0; fi
