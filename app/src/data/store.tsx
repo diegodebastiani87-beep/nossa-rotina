@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch, type WriteBatch } from 'firebase/firestore';
 import { db, refCasa, refGastos, semEsperar } from './firebase';
 import { CARTOES_PADRAO, CATEGORIAS_PADRAO, cartoesDe, categoriasDe } from './padroes';
 import type { Cartao, Categoria, Gasto, NovoGasto } from '../types';
@@ -79,12 +79,16 @@ export function CasaProvider({ children }: { children: ReactNode }) {
 type SemId = Omit<Gasto, 'id'>;
 const semId = (g: Gasto): SemId => { const { id: _id, ...resto } = g; return resto; };
 
+/** O que entra no mesmo lote da despesa (ex.: o registro do cuidado): ou grava tudo, ou nada. */
+export interface Junto { faz: (b: WriteBatch) => void; desfaz: (b: WriteBatch) => void }
+
 /** Cria lançamentos num único lote. Devolve uma função que desfaz. */
-export async function adicionarGastos(novos: NovoGasto[]) {
+export async function adicionarGastos(novos: NovoGasto[], junto?: Junto) {
   const b = writeBatch(db);
+  junto?.faz(b);
   const refs = novos.map(n => { const r = doc(refGastos()); b.set(r, { ...n, criadoEm: serverTimestamp() }); return r; });
   await semEsperar(b.commit());
-  return async () => { const d = writeBatch(db); refs.forEach(r => d.delete(r)); await semEsperar(d.commit()); };
+  return async () => { const d = writeBatch(db); refs.forEach(r => d.delete(r)); junto?.desfaz(d); await semEsperar(d.commit()); };
 }
 
 /** Exclui lançamentos. Devolve uma função que os recria com os mesmos ids (desfazer). */

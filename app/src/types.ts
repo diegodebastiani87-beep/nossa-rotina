@@ -38,6 +38,8 @@ export interface Gasto {
   ajusteFatura?: { de: string; para: string; motivo: string; quando: string };
   /** v2: parcela trazida para a fatura atual por antecipação (o app antigo ignora o campo). */
   antecipada?: boolean;
+  /** v2: registro do cuidado a que este custo pertence (Meu dia → Cuidados). */
+  registro?: string;
 }
 
 export type NovoGasto = Omit<Gasto, 'id' | 'criadoEm' | 'atualizadoEm'>;

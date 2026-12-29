@@ -4,12 +4,14 @@ import {
   confirmarLeitura, criarCompromisso, editarCompromisso, excluirCompromisso, mudarStatus, refLeitura, remarcarCompromisso,
   restaurarCompromisso, salvarFamilia, useAgenda, type DadosComp
 } from '../data/agenda';
+import { useDia } from '../data/dia';
 import { useCasa } from '../data/store';
 import { usePrefs } from '../data/preferencias';
 import {
   agruparPorDia, fmtQuando, inicioSemana, isoDia, juntarNomes, mensagemDoDia, paraQuem, quando, rotuloDia, selo, somaDias, tipoRemarcacao,
   type Acompanha, type Compromisso
 } from '../lib/agenda';
+import type { Tarefa } from '../lib/dia';
 import { Seg, Sheet, useToast } from '../ui/base';
 import { Icone, Rot } from '../ui/icones';
 
@@ -48,8 +50,21 @@ function Item({ c, onClick, destaque }: { c: Compromisso; onClick: () => void; d
   );
 }
 
-export function Agenda({ abrir, limparAbrir }: { abrir: AbrirAgenda; limparAbrir: () => void }) {
+function ItemTarefa({ t, onClick }: { t: Tarefa; onClick: () => void }) {
+  return (
+    <button type="button" className={'ag-item' + (t.feito ? ' inativo' : '')} onClick={onClick}>
+      <span className="ag-hora num">{t.hora || <small>dia todo</small>}</span>
+      <span className="ag-meio">
+        <span className="ag-t">{t.titulo}{t.feito && <span className="tag ok">feito</span>}</span>
+        <span className="ag-s"><span className="ag-para"><Icone nome="check" tam={13} /> Tarefa</span>{t.vis === 'eu' && <span className="tag md-eu"><Icone nome="pessoa" tam={11} traco={2.4} /> Só eu</span>}</span>
+      </span>
+    </button>
+  );
+}
+
+export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda; limparAbrir: () => void; abrirTarefa: (id: string) => void }) {
   const { compromissos, carregada } = useAgenda();
+  const { tarefas } = useDia();
   const { hoje } = useCasa();
   const hojeIso = isoDia(hoje);
   const [aba, setAba] = useState<'proximos' | 'passados'>('proximos');
@@ -67,9 +82,16 @@ export function Agenda({ abrir, limparAbrir }: { abrir: AbrirAgenda; limparAbrir
 
   const lista = useMemo(() => {
     const l = compromissos.filter(c => (aba === 'proximos' ? c.data >= hojeIso && c.status !== 'cancelado' : c.data < hojeIso || c.status === 'cancelado'));
-    const g = agruparPorDia(l);
-    return aba === 'passados' ? g.reverse() : g;
-  }, [compromissos, aba, hojeIso]);
+    const g = new Map(agruparPorDia(l).map(([d, cs]) => [d, { cs, ts: [] as Tarefa[] }]));
+    for (const t of tarefas) {
+      if (aba === 'proximos' ? t.feito || t.data < hojeIso : !t.feito && t.data >= hojeIso) continue;
+      if (!g.has(t.data)) g.set(t.data, { cs: [], ts: [] });
+      g.get(t.data)!.ts.push(t);
+    }
+    const o = [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    o.forEach(([, x]) => x.ts.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99')));
+    return aba === 'passados' ? o.reverse() : o;
+  }, [compromissos, tarefas, aba, hojeIso]);
   const aberto = ver ? compromissos.find(c => c.id === ver) : undefined;
 
   return (
@@ -78,15 +100,17 @@ export function Agenda({ abrir, limparAbrir }: { abrir: AbrirAgenda; limparAbrir
         <Seg className="minitog" valor={aba} onChange={setAba} opcoes={[['proximos', 'Próximos'], ['passados', 'Passados']]} />
         <button className="btn" onClick={() => setForm({})}><Rot ic="mais">Novo compromisso</Rot></button>
       </div>
-      <div className="ag-atalhos">
+      <div className="ag-atalhos md-atalhos">
+        <a className="chip" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener"><Rot ic="calendario">Abrir no Google Agenda</Rot></a>
         <button className="chip" onClick={() => setResumo({ tipo: 'dia', data: hojeIso })}><Rot ic="calendario">Resumo de hoje</Rot></button>
         <button className="chip" onClick={() => setResumo({ tipo: 'semana', data: inicioSemana(hojeIso) })}><Rot ic="lista">Resumo da semana</Rot></button>
       </div>
       {!carregada ? <div className="card"><div className="vazio">Carregando…</div></div>
-        : lista.length ? lista.map(([d, cs]) => (
+        : lista.length ? lista.map(([d, { cs, ts }]) => (
           <div key={d} className="card ag-dia">
-            <div className={'ag-dia-t' + (d === hojeIso ? ' hoje' : '')}>{rotuloDia(d, hojeIso)}<span>{cs.length} {cs.length > 1 ? 'compromissos' : 'compromisso'}</span></div>
+            <div className={'ag-dia-t' + (d === hojeIso ? ' hoje' : '')}>{rotuloDia(d, hojeIso)}<span>{[cs.length && `${cs.length} ${cs.length > 1 ? 'compromissos' : 'compromisso'}`, ts.length && `${ts.length} ${ts.length > 1 ? 'tarefas' : 'tarefa'}`].filter(Boolean).join(', ')}</span></div>
             {cs.map(c => <Item key={c.id} c={c} onClick={() => setVer(c.id)} />)}
+            {ts.map(t => <ItemTarefa key={t.id} t={t} onClick={() => abrirTarefa(t.id)} />)}
           </div>
         )) : <div className="card"><div className="vazio">{aba === 'proximos' ? 'Nenhum compromisso marcado. Toque em "Novo compromisso".' : 'Nada por aqui ainda.'}</div></div>}
 

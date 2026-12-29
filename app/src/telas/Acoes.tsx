@@ -176,7 +176,7 @@ function Edicao({ id, fechar }: { id: string; fechar: () => void }) {
     if (cred && !cartoes.some(c => c.nome === f.cartao)) return toast('Escolha um cartão cadastrado.');
     const parcelar = cred && f.parcelado && !f.reembolso;
     if (parcelar && !(n >= 2 && n <= 99)) return toast('Número de parcelas entre 2 e 99.');
-    const base = { usuario: f.usuario, data: f.data, descricao: f.descricao.trim(), categoria: f.categoria, subcategoria: f.subcategoria, observacao: f.observacao.trim(), formaPagamento: f.formaPagamento };
+    const base = { usuario: f.usuario, data: f.data, descricao: f.descricao.trim(), categoria: f.categoria, subcategoria: f.subcategoria, observacao: f.observacao.trim(), formaPagamento: f.formaPagamento, ...(g.registro ? { registro: g.registro } : {}) };
     try {
       if (parcelar) {
         const k = grupo ? Math.min(primeira.parcelaAtual ?? 1, n) : 1;

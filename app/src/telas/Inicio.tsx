@@ -106,7 +106,7 @@ export function Inicio({ mes, setMes, ir, abrirFatura }: {
     <div className="home">
       <div className="home-a">
         {/* agenda: hoje, resto da semana e frase do dia */}
-        <AgendaInicio hoje={hoje} irAgenda={() => ir('agenda')} />
+        <AgendaInicio hoje={hoje} irAgenda={() => ir('agenda-lista')} irDia={() => ir('meu-dia')} />
 
         {/* resumo do mês */}
         <div className="resumo-card">

@@ -7,17 +7,18 @@ import { Logo, Sheet } from './ui/base';
 import { Icone } from './ui/icones';
 import { Inicio } from './telas/Inicio';
 import { Lancamentos } from './telas/Lancamentos';
-import { Lancar, type PresetLancar } from './telas/Lancar';
+import { Lancar, type CuidadoLancar, type PresetLancar } from './telas/Lancar';
 import type { SubFatura } from './telas/Faturas';
 import type { AbrirAgenda } from './telas/Agenda';
+import type { AbaDia } from './telas/MeuDia';
 
 // telas menos usadas carregam só quando abertas (o app abre mais rápido)
 const Analise = lazy(() => import('./telas/Analise').then(m => ({ default: m.Analise })));
 const Faturas = lazy(() => import('./telas/Faturas').then(m => ({ default: m.Faturas })));
 const Ajustes = lazy(() => import('./telas/Ajustes').then(m => ({ default: m.Ajustes })));
-const Agenda = lazy(() => import('./telas/Agenda').then(m => ({ default: m.Agenda })));
+const MeuDia = lazy(() => import('./telas/MeuDia').then(m => ({ default: m.MeuDia })));
 /** já deixa as outras telas baixando depois que o Início apareceu */
-const preCarregar = () => { void import('./telas/Agenda'); void import('./telas/Faturas'); void import('./telas/Analise'); void import('./telas/Ajustes'); };
+const preCarregar = () => { void import('./telas/MeuDia'); void import('./telas/Faturas'); void import('./telas/Analise'); void import('./telas/Ajustes'); };
 
 /** Esqueleto do Início enquanto os dados saem do celular (em vez da tela "Carregando"). */
 export function Esqueleto() {
@@ -40,7 +41,8 @@ const TELAS: Record<Tela, { t: string; ic: string; mes: boolean }> = {
   lancar: { t: 'Novo gasto', ic: 'mais', mes: false },
   analise: { t: 'Análise', ic: 'grafico', mes: true },
   faturas: { t: 'Faturas', ic: 'cartao', mes: false },
-  agenda: { t: 'Agenda', ic: 'calendario', mes: false },
+  // o endereço continua #agenda por causa das notificações
+  agenda: { t: 'Meu dia', ic: 'calendario', mes: false },
   ajustes: { t: 'Ajustes', ic: 'ajustes', mes: false }
 };
 /** rótulos curtos da barra de baixo (celular) */
@@ -94,8 +96,9 @@ export function App() {
   const [mesFat, setMesFat] = useState<number | null>(null);
   const [fatAbertas, setFatAbertas] = useState<Set<string>>(new Set());
   const [abrirAg, setAbrirAg] = useState<AbrirAgenda>(null);
+  const [abaDia, setAbaDia] = useState<AbaDia>('hoje');
   const limparAbrirAg = useCallback(() => setAbrirAg(null), []);
-  const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean }>({ p: null, k: 0 });
+  const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean; cuidado?: CuidadoLancar }>({ p: null, k: 0 });
 
   useEffect(() => {
     let abrindo = true;
@@ -111,6 +114,7 @@ export function App() {
         const r = q.get('resumo'), d = q.get('d') ?? '', v = q.get('ver');
         if ((r === 'dia' || r === 'semana') && /^\d{4}-\d{2}-\d{2}$/.test(d)) setAbrirAg({ resumo: r, data: d });
         else if (v) setAbrirAg({ ver: v });
+        setAbaDia('agenda');
         history.replaceState(null, '', '#agenda');
       }
       const t = lerHash();
@@ -122,12 +126,13 @@ export function App() {
   }, []);
   const ir = useCallback((v: string) => {
     if (v === 'parcelas') { setSubFat('parcelas'); v = 'faturas'; } else if (v === 'faturas') setSubFat('faturas');
+    if (v === 'meu-dia') { setAbaDia('hoje'); v = 'agenda'; } else if (v === 'agenda-lista') { setAbaDia('agenda'); v = 'agenda'; }
     if (v === 'lancar') esquecerPendente();
     if (v === 'lancar') setPreset(p => ({ p: null, k: p.k + 1 }));
     if (location.hash !== '#' + v) location.hash = v; else setTela(v as Tela);
     window.scrollTo({ top: 0 });
   }, []);
-  const novo = (p: PresetLancar) => { esquecerPendente(); setPreset(x => ({ p, k: x.k + 1 })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
+  const novo = (p: PresetLancar, cuidado?: CuidadoLancar) => { esquecerPendente(); setPreset(x => ({ p, k: x.k + 1, cuidado })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
   const abrirFatura = (cartao: string, m: number) => { setMesFat(m); setFatAbertas(s => new Set([...s, m + '|' + cartao])); setSubFat('faturas'); ir('faturas'); };
 
   // avisos da agenda e telas extras: só depois da abertura, para não disputar com a primeira tela
@@ -184,11 +189,11 @@ export function App() {
         ) : <Suspense fallback={<Esqueleto />}>
           {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} abrirFatura={abrirFatura} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} />}
-          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} aoSalvar={esquecerPendente /* fica na tela para lançar o próximo */} />}
+          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} cuidado={preset.cuidado} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={esquecerPendente /* fica na tela para lançar o próximo */} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}
           {tela === 'faturas' && <Faturas sub={subFat} setSub={setSubFat} mes={mesFat ?? faturaAtual} setMes={setMesFat} abertas={fatAbertas}
             alternar={k => setFatAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}
-          {tela === 'agenda' && <Agenda abrir={abrirAg} limparAbrir={limparAbrirAg} />}
+          {tela === 'agenda' && <MeuDia aba={abaDia} setAba={setAbaDia} abrir={abrirAg} limparAbrir={limparAbrirAg} lancar={c => novo(null, c)} />}
           {tela === 'ajustes' && <Ajustes />}
         </Suspense>}
       </div>
@@ -196,7 +201,7 @@ export function App() {
       <nav className="bnav" aria-label="Navegação">
         {(['inicio', 'lancamentos'] as Tela[]).map(t => <button key={t} className={tela === t ? 'on' : ''} onClick={() => ir(t)}><span className="ic"><Icone nome={TELAS[t].ic} /></span>{CURTO[t] ?? TELAS[t].t}</button>)}
         <button className={'plus' + (tela === 'lancar' ? ' on' : '')} onClick={() => novo(null)} aria-label="Novo gasto"><span className="ic"><Icone nome="mais" tam={26} traco={2.4} /></span></button>
-        <button className={tela === 'agenda' ? 'on' : ''} onClick={() => ir('agenda')}><span className="ic"><Icone nome="calendario" /></span>Agenda</button>
+        <button className={tela === 'agenda' ? 'on' : ''} onClick={() => ir('agenda')}><span className="ic"><Icone nome="calendario" /></span>Meu dia</button>
         <button className={emMais || mais ? 'on' : ''} onClick={() => setMais(true)} aria-haspopup="dialog"><span className="ic"><Icone nome="pontos" /></span>Mais</button>
       </nav>
 

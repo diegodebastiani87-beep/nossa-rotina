@@ -1,4 +1,6 @@
 import { useAgenda } from '../data/agenda';
+import { useDia } from '../data/dia';
+import { montarDia, txtQuando, type LinhaDia } from '../lib/dia';
 import { inicioSemana, isoDia, mensagemDoDia, ordenar, rotuloDia, somaDias, type Compromisso } from '../lib/agenda';
 import { useToast } from '../ui/base';
 import { Icone } from '../ui/icones';
@@ -15,9 +17,22 @@ function Linha({ c, comDia, hoje }: { c: Compromisso; comDia?: boolean; hoje: st
   );
 }
 
+/** Tarefa ou cuidado pendente (ou já feito) hoje; compromissos usam a Linha acima. */
+function LinhaMeuDia({ l, feito, hoje, onClick }: { l: LinhaDia; feito?: boolean; hoje: string; onClick: () => void }) {
+  const t = l.k === 'tarefa' ? l.t.titulo : l.k === 'compromisso' ? l.a.titulo : l.k === 'registro' && !l.regs.every(r => r.revisao) ? l.c.nome : l.c.lembrete;
+  return (
+    <button type="button" className="ai-linha" style={feito ? { opacity: .6 } : undefined} onClick={onClick}>
+      <span className="ai-hora num">{l.h || (l.k === 'tarefa' ? 'tarefa' : 'cuidado')}</span>
+      <span className="ai-t"><b>{t}</b><small>{feito ? 'Feito' : l.d < hoje ? 'Venceu ' + txtQuando(l.d, hoje) : 'Para hoje'}</small></span>
+      <Icone nome={feito ? 'check' : 'dir'} tam={16} />
+    </button>
+  );
+}
+
 /** Primeiro card do Início: compromissos de hoje, do resto da semana e a frase do dia. */
-export function AgendaInicio({ hoje, irAgenda }: { hoje: Date; irAgenda: () => void }) {
+export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: () => void; irDia: () => void }) {
   const { compromissos } = useAgenda();
+  const dia = useDia();
   const toast = useToast();
   const h = isoDia(hoje);
   const domingo = hoje.getDay() === 0;
@@ -27,6 +42,7 @@ export function AgendaInicio({ hoje, irAgenda }: { hoje: Date; irAgenda: () => v
   const ativos = compromissos.filter(c => c.status === 'ativo').sort(ordenar);
   const deHoje = ativos.filter(c => c.data === h);
   const semana = ativos.filter(c => c.data >= ini && c.data <= fim);
+  const md = montarDia({ ...dia, compromissos: [] }, h), pend = [...md.atrasado, ...md.hoje];
   const frase = mensagemDoDia(h);
   const copiar = async () => {
     try { await navigator.clipboard.writeText(frase); toast('Frase copiada'); }
@@ -36,9 +52,13 @@ export function AgendaInicio({ hoje, irAgenda }: { hoje: Date; irAgenda: () => v
     <section className="ag-inicio">
       <div className="ai-cab">
         <h2><Icone nome="calendario" tam={18} /> Hoje</h2>
-        <button onClick={irAgenda}>Agenda<Icone nome="dir" tam={16} /></button>
+        <button onClick={irDia}>Meu dia<Icone nome="dir" tam={16} /></button>
       </div>
-      {deHoje.length ? deHoje.map(c => <Linha key={c.id} c={c} hoje={h} />) : <div className="ai-vazio">Nenhum compromisso hoje.</div>}
+      {deHoje.map(c => <Linha key={c.id} c={c} hoje={h} />)}
+      {pend.slice(0, 4).map(l => <LinhaMeuDia key={l.id} l={l} hoje={h} onClick={irDia} />)}
+      {pend.length > 4 && <button className="ai-mais" onClick={irDia}>+ {pend.length - 4} no Meu dia</button>}
+      {md.feitos.map(l => <LinhaMeuDia key={l.id} l={l} feito hoje={h} onClick={irDia} />)}
+      {!deHoje.length && !pend.length && !md.feitos.length && <div className="ai-vazio">Nenhum compromisso hoje.</div>}
 
       <div className="ai-sub">{domingo ? 'Próxima semana' : 'Resto da semana'}</div>
       {semana.length ? <>

@@ -9,6 +9,7 @@ import { PrefsProvider } from './data/preferencias';
 import { AuthProvider, useAuth } from './data/auth';
 import { Entrar } from './telas/Entrar';
 import { AgendaProvider } from './data/agenda';
+import { DiaProvider } from './data/dia';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './visual.css';
@@ -23,9 +24,11 @@ function Portao() {
     <CasaProvider>
       <PrefsProvider>
         <AgendaProvider>
-          <AcoesProvider>
-            <App />
-          </AcoesProvider>
+          <DiaProvider>
+            <AcoesProvider>
+              <App />
+            </AcoesProvider>
+          </DiaProvider>
         </AgendaProvider>
       </PrefsProvider>
     </CasaProvider>

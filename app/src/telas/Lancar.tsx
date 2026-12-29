@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { gravarRegistro, prepararRegistro, useDia } from '../data/dia';
 import { adicionarGastos, salvarApelido, useCasa } from '../data/store';
-import { brl, hojeISO, idxCurto, idxYm, ymIdx } from '../lib/datas';
+import { brl, fmtData, hojeISO, idxCurto, idxYm, ymIdx } from '../lib/datas';
 import { calcularMesFatura, dividirEmParcelas, gerarParcelas } from '../lib/fatura';
-import { buscarDuplicata, buscarSugestoes, normalizarChave, parcelasPorMes, type Estabelecimento } from '../lib/consultas';
-import { FORMAS_PAGAMENTO, PESSOAS, type FormaPagamento, type Gasto, type Pessoa } from '../types';
+import { buscarDuplicata, buscarSugestoes, momento, normalizarChave, parcelasPorMes, type Estabelecimento } from '../lib/consultas';
+import { acharCuidado, custosDe, somaCustos, type Unidade } from '../lib/dia';
+import { ehReembolso, FORMAS_PAGAMENTO, PESSOAS, type FormaPagamento, type Gasto, type Pessoa } from '../types';
 import { Seg, useToast } from '../ui/base';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { GraficoParcelas } from './Parcelas';
@@ -13,21 +15,32 @@ import { acharApelido, cartaoDoAviso, chaveApelido, enderecoFechar, nomeBonito, 
 
 export type PresetLancar = 'parcelado' | 'estorno' | null;
 
-export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false }: { aoSalvar: () => void; preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean }) {
+/** Despesa aberta a partir de um cuidado: ele é registrado junto, quando a despesa é salva. */
+export interface CuidadoLancar { id: string; data: string; cada: number; un: Unidade }
+
+export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false, cuidado, aoConcluirCuidado }: {
+  aoSalvar: () => void; preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean; cuidado?: CuidadoLancar; aoConcluirCuidado?: () => void;
+}) {
   const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos, carregado } = useCasa();
   const toast = useToast();
   const prefs = usePrefs();
+  const dia = useDia();
+  const cui = cuidado && dia.cuidados.find(x => x.id === cuidado.id);
+  const regDoDia = cui && dia.registros.find(r => r.cuidado === cui.id && r.vis === cui.vis && r.data === cuidado.data && !r.revisao);
+  const custosDoDia = regDoDia ? custosDe(gastos, regDoDia.id) : [];
+  // última despesa deste cuidado: traz o local e a forma de pagamento de sempre
+  const [antes] = useState(() => { if (!cui) return undefined; const ids = new Set(dia.registros.filter(r => r.cuidado === cui.id).map(r => r.id)); return regDoDia && custosDoDia.length ? undefined : gastos.filter(g => g.registro && ids.has(g.registro) && !ehReembolso(g)).sort((a, b) => b.data.localeCompare(a.data) || momento(a) - momento(b))[0]; });
   const [quem, setQuem] = useState<Pessoa>(prefs.quem);
   const [centavos, setCentavos] = useState(aviso ? Math.round(aviso.valor * 100) : 0);
-  const [desc, setDesc] = useState(aviso ? nomeBonito(aviso.local) : '');
-  const [categoria, setCategoria] = useState('');
-  const [sub, setSub] = useState('');
+  const [desc, setDesc] = useState(aviso ? nomeBonito(aviso.local) : antes?.descricao ?? '');
+  const [categoria, setCategoria] = useState(cui && categorias.some(x => x.nome === cui.categoria) ? cui.categoria : '');
+  const [sub, setSub] = useState(cui?.subcategoria ?? '');
   const [obs, setObs] = useState('');
-  const [verObs, setVerObs] = useState(false);
-  const [pag, setPag] = useState<FormaPagamento>(aviso?.debito ? 'Cartão Débito' : 'Cartão Crédito');
-  const [cartao, setCartao] = useState('');
-  const [dataSimples, setDataSimples] = useState(aviso?.data || hojeISO());
-  const [dataCompra, setDataCompra] = useState(aviso?.data || hojeISO());
+  const [verObs, setVerObs] = useState(!!cui);
+  const [pag, setPag] = useState<FormaPagamento>(aviso?.debito ? 'Cartão Débito' : antes?.formaPagamento ?? 'Cartão Crédito');
+  const [cartao, setCartao] = useState(antes?.cartao ?? '');
+  const [dataSimples, setDataSimples] = useState(aviso?.data || cuidado?.data || hojeISO());
+  const [dataCompra, setDataCompra] = useState(aviso?.data || cuidado?.data || hojeISO());
   const [mesManual, setMesManual] = useState<number | null>(null);
   const [parcelado, setParcelado] = useState(preset === 'parcelado');
   const [nTxt, setNTxt] = useState('');
@@ -42,7 +55,9 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   const nRef = useRef<HTMLInputElement>(null);
   const [doAviso, setDoAviso] = useState(!!aviso);
   const avisoAplicado = useRef(false);
-  const catManual = useRef(false);
+  const catManual = useRef(!!cui);
+  const [ligar, setLigar] = useState(true);
+  const outroCusto = useRef(false);
 
   // "Quem gastou" vem marcado com quem está usando o app (com o login Google, será o dono da conta).
   // Dá para trocar no lançamento; depois de salvar volta para quem está usando.
@@ -71,6 +86,9 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   }, [estabelecimentos]);
   const sugestoes = useMemo(() => buscarSugestoes(estabelecimentos, desc), [estabelecimentos, desc]);
   const atalhos = useMemo(() => [...estabelecimentos.values()].filter(e => e.categoria && e.count >= 2).sort((a, b) => b.count - a.count).slice(0, 6), [estabelecimentos]);
+  // o local parece ser de um cuidado (ex.: barbearia → corte de cabelo): oferece registrar junto
+  const dataLanc = cred ? dataCompra : dataSimples;
+  const achado = !cuidado && !reemb && !andamento && desc.trim() && dataLanc <= hojeISO() ? acharCuidado(dia.cuidados, desc) : undefined;
   const compromisso = useMemo(() => parcelasPorMes(gastos), [gastos]);
 
   // aviso do banco: escolhe o cartão e, se o local já foi usado antes, traz a categoria de sempre
@@ -112,7 +130,17 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
 
   const limpar = () => {
     setCentavos(0); setDesc(''); setObs(''); setVerObs(false); setSub(''); setParcelado(false); setNTxt(''); setModoValor('total');
-    setAndamento(false); setReemb(false); setMesManual(null); setDup(null); setQuem(prefs.quem); setDoAviso(false); catManual.current = false;
+    setAndamento(false); setReemb(false); setMesManual(null); setDup(null); setQuem(prefs.quem); setDoAviso(false); catManual.current = false; setLigar(true);
+  };
+
+  const concluirCuidado = () => aoConcluirCuidado?.();
+  const semCusto = async () => {
+    if (!cui) return;
+    try {
+      const j = prepararRegistro(dia.uid, cui, cuidado, dia.registros, prefs.quem);
+      const desfazer = await gravarRegistro(j);
+      concluirCuidado(); toast(j.proxima ? `Registrado. ${cui.lembrete}: ${fmtData(j.proxima)}` : 'Registrado no histórico', desfazer);
+    } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
   };
 
   const salvar = async (forcar = false) => {
@@ -130,14 +158,23 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
       : [{ ...base, cartao: null, valor: total, mesFatura: data.slice(0, 7), parcelaAtual: null, parcelaTotal: null, valorTotalCompra: null, grupoId: null, tipoLancamento: 'gasto' as const }];
     setSalvando(true);
     try {
-      const desfazer = await adicionarGastos(novos);
+      // cuidado e despesa entram no mesmo lote: ou grava os dois, ou nenhum
+      const alvo = cui ?? (ligar ? achado : undefined);
+      const j = alvo && prepararRegistro(dia.uid, alvo, cui ? cuidado : { data, cada: alvo.cada, un: alvo.un }, dia.registros, prefs.quem);
+      const desfazer = await adicionarGastos(j ? novos.map(x => ({ ...x, registro: j.registro })) : novos, j);
       if (aviso && doAviso) lembrarNome(aviso.local, desc.trim());
       const outro = quem === 'Diego' ? 'Eliane' : 'Diego';
       const semNet = navigator.onLine === false;
       const msg = semNet ? (reemb ? 'Estorno guardado' : novos.length > 1 ? `${novos.length} parcelas guardadas` : 'Gasto guardado') + '. Sem internet: sobe sozinho quando a conexão voltar.'
         : reemb ? 'Estorno lançado' : novos.length > 1 ? `${novos.length} parcelas criadas. ${outro} já vê.` : `Gasto lançado. ${outro} já vê.`;
       limpar(); aoSalvar();
-      toast(msg, desfazer);
+      toast(msg + (alvo && j?.proxima ? ` ${alvo.lembrete}: ${fmtData(j.proxima)}.` : ''), desfazer);
+      if (cui) {
+        if (!outroCusto.current) return concluirCuidado();
+        // próximo custo do mesmo registro: mantém quem pagou, a categoria e a forma de pagamento
+        setQuem(quem); setSub(sub); setVerObs(true); window.scrollTo({ top: 0 });
+        return;
+      }
       if (fecharAoSalvar) {
         // veio do aviso do banco ou do widget: o app vai para o fundo e volta para onde a pessoa estava
         // (se o Android não deixar, fica no Início com a confirmação na tela)
@@ -155,6 +192,13 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
 
   return (
     <div className="card">
+      {cui && <div className="aviso-banco md-cuidado"><Icone nome="check" tam={18} /><span>
+        <b>{cui.nome}</b>, feito em {fmtData(cuidado.data)}. {regDoDia ? 'Já registrado.' : 'O cuidado é registrado quando você salvar a despesa.'}
+        {custosDoDia.map(({ g, v }) => <span key={g.id} className="md-custo"><span>{g.observacao || g.descricao}</span><span className="num">{brl(v)}</span></span>)}
+        {custosDoDia.length > 0 && <span className="md-custo"><b>Total até agora</b><b className="num">{brl(somaCustos(custosDoDia))}</b></span>}
+        {cui.vis === 'eu' && <small style={{ display: 'block', marginTop: 4 }}>O cuidado é só seu, mas a despesa aparece em Gastos para {prefs.quem === 'Diego' ? 'Eliane' : 'Diego'}: local, valor, categoria e detalhes.</small>}
+        <button type="button" className="linkbtn" onClick={() => { if (regDoDia) concluirCuidado(); else void semCusto(); }}>{regDoDia ? 'Concluir sem outro custo' : 'Não teve custo, só registrar'}</button>
+      </span></div>}
       {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}
       <div className="sec">
         <div className="sec-t"><span className="n">1</span>Quem gastou</div>
@@ -195,7 +239,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
           <div><label className="l" htmlFor="sub">Subcategoria</label><select className="inp" id="sub" value={sub} onChange={e => setSub(e.target.value)}><option value="">—</option>{subs.map(s => <option key={s}>{s}</option>)}</select></div>
         </div>
         <button type="button" className="linkbtn" aria-expanded={verObs} onClick={() => setVerObs(!verObs)}>{verObs ? '− Ocultar detalhes' : '+ Adicionar detalhes (opcional)'}</button>
-        {verObs && <div style={{ marginTop: 8 }}><label className="l" htmlFor="obs">Detalhes (o que foi)</label><input className="inp" id="obs" autoFocus value={obs} onChange={e => setObs(e.target.value)} placeholder="Ex: Abastecimento Carro, Presente para o fulano" /></div>}
+        {verObs && <div style={{ marginTop: 8 }}><label className="l" htmlFor="obs">Detalhes (o que foi)</label><input className="inp" id="obs" autoFocus={!cui} value={obs} onChange={e => setObs(e.target.value)} placeholder={cui ? 'Ex: Óleo 2T, Combustível' : 'Ex: Abastecimento Carro, Presente para o fulano'} /></div>}
       </div>
       <div className="sec">
         <div className="sec-t"><span className="n">4</span>Como pagou</div>
@@ -262,9 +306,11 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
           <div className="acts2" style={{ marginTop: 10 }}><button className="btn sec2 sm" onClick={() => setDup(null)}>Cancelar</button><button className="btn sm" onClick={() => { setDup(null); void salvar(true); }}>Lançar mesmo assim</button></div>
         </div>
       )}
-      <button className="btn" disabled={salvando} onClick={() => salvar()}>
+      {achado && <div className="sec"><label className="switch"><input type="checkbox" checked={ligar} onChange={e => setLigar(e.target.checked)} /><span className="sw" />Registrar também: {achado.nome}</label></div>}
+      <button className="btn" disabled={salvando} onClick={() => { outroCusto.current = false; void salvar(); }}>
         {salvando ? 'Salvando…' : !cred ? 'Adicionar gasto' : reemb ? 'Lançar estorno' : n > 1 ? `Lançar ${n - kEf + 1} parcelas` : 'Adicionar gasto'}
       </button>
+      {cui && <button className="btn sec2" style={{ marginTop: 8 }} disabled={salvando} onClick={() => { outroCusto.current = true; void salvar(); }}>Salvar e lançar outro custo</button>}
     </div>
   );
 }
