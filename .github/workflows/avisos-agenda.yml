@@ -41,6 +41,9 @@ jobs:
         working-directory: avisos
         env:
           CONTA_SERVICO: ${{ secrets.CONTA_SERVICO }}
+          # Google Agenda: o ID é público; sem o segredo, o robô só não envia ao Google
+          GOOGLE_ID: 358498398037-1dlonpictarmse281s5v651coa06589m.apps.googleusercontent.com
+          GOOGLE_SEGREDO: ${{ secrets.GOOGLE_SEGREDO }}
           MODO: ${{ github.event.inputs.modo || 'normal' }}
         run: |
           if [ -z "$CONTA_SERVICO" ]; then echo "::warning::Falta o segredo CONTA_SERVICO; nada a fazer."; exit 0; fi
