@@ -8,6 +8,7 @@ import type { Cartao, Categoria } from '../types';
 import { Seg, useToast } from '../ui/base';
 import { BANCOS, bancoDoNome, Icone, PessoaRot, Rot } from '../ui/icones';
 import { CartaoMini, CartaoPrevia, EscolherBanco } from '../ui/cartao';
+import { CLIENTE_GOOGLE, conectarGoogle, desligarGoogle, useConexaoGoogle, useVoltaGoogle } from '../data/google';
 import { estadoAvisos, ligarAvisos, type EstadoAvisos } from '../data/push';
 
 /** Liga as notificações da agenda (resumo da semana/dia e lembrete de 30 min) neste aparelho. */
@@ -39,6 +40,35 @@ function AvisosAgenda({ pessoa }: { pessoa: string }) {
   );
 }
 
+/** Autoriza (uma vez) o envio de compromissos, tarefas e rotina para o Google Agenda desta pessoa. */
+function GoogleAgenda({ pessoa, email }: { pessoa: string; email: string }) {
+  const toast = useToast();
+  const { uid, conexao: c } = useConexaoGoogle();
+  const [sair, setSair] = useState(false);
+  useVoltaGoogle(toast);
+  if (!CLIENTE_GOOGLE) return null;
+  const outra = pessoa === 'Diego' ? 'Eliane' : 'Diego', st = c?.estado;
+  const txt = c === undefined ? 'Verificando…'
+    : st === 'ligado' ? 'Ligado. O que você marca aqui aparece no Google em até 5 minutos.'
+    : st === 'aguardando' ? 'Autorizado. O primeiro envio leva até 5 minutos, e você pode fechar o app.'
+    : st === 'desligando' ? 'Desligando. Os próximos eventos saem do seu Google em até 5 minutos.'
+    : st === 'erro' ? (c?.motivo === 'permissao' ? 'O Google não liberou o acesso à agenda. Conecte de novo e deixe marcada a permissão da agenda.' : c?.motivo === 'caiu' ? 'A autorização do Google caiu. Até você conectar de novo, quem avisa é o Lar em Dia.' : 'A autorização não foi concluída a tempo. Conecte de novo.')
+    : 'Compromissos, tarefas com data e a próxima data de cada rotina vão sozinhos para o seu Google Agenda.';
+  return (
+    <div className="card">
+      <h2>Google Agenda</h2>
+      <p className={st === 'erro' ? 'aviso warn' : 'note'}>{txt}</p>
+      {!st && c === null && <p className="note">O que é da casa vai também para {outra}. "Só eu" vai apenas para o seu. Os convites de compromissos da casa entram já aceitos na sua agenda.</p>}
+      {st === 'ligado' && <p className="note">O que tem hora, o Google avisa 30 min antes. Os resumos continuam no Lar em Dia. Para mudar ou excluir, use o Lar em Dia: o que for alterado direto no Google não volta para cá.</p>}
+      {(c === null || st === 'erro') && <button className="btn" onClick={() => conectarGoogle(email)}><Rot ic="calendario">{st === 'erro' ? 'Conectar de novo' : 'Conectar o Google Agenda'}</Rot></button>}
+      {st === 'ligado' && (sair
+        ? <div className="acts2"><button className="btn sec2" onClick={() => setSair(false)}>Manter</button><button className="btn dan" onClick={() => { setSair(false); void desligarGoogle(uid); }}>Desligar</button></div>
+        : <button className="btn sec2" onClick={() => setSair(true)}>Desligar</button>)}
+      {sair && st === 'ligado' && <p className="note">Os próximos eventos enviados pelo app saem do seu Google. No Lar em Dia nada muda.</p>}
+    </div>
+  );
+}
+
 /** Nomes trocados em lançamentos vindos do aviso do banco (ex.: ZP*Santos → Santos Sistemas de Segurança). */
 function NomesLembrados() {
   const { apelidos } = useCasa();
@@ -65,7 +95,7 @@ function NomesLembrados() {
 }
 
 export function Ajustes() {
-  const [sub, setSub] = useState<'cartoes' | 'categorias' | 'conta'>('cartoes');
+  const [sub, setSub] = useState<'cartoes' | 'categorias' | 'conta'>(location.hash.endsWith('?conta') ? 'conta' : 'cartoes');
   return <>
     <Seg valor={sub} onChange={setSub} opcoes={[['cartoes', <Rot key="c" ic="cartao">Cartões</Rot>], ['categorias', <Rot key="g" ic="pasta">Categorias</Rot>], ['conta', <Rot key="u" ic="pessoa">Conta</Rot>]]} />
     {sub === 'cartoes' ? <Cartoes /> : sub === 'categorias' ? <Categorias /> : <Conta />}
@@ -86,6 +116,7 @@ function Conta() {
         <button className="btn sec2" onClick={() => void sair()}><Rot ic="esq">Sair da conta</Rot></button>
       </div>
       <AvisosAgenda pessoa={pessoa} />
+      <GoogleAgenda pessoa={pessoa} email={user.email ?? ''} />
       {/Android/i.test(navigator.userAgent) && <div className="card">
         <h2>Lançar a partir do banco</h2>
         <p className="note">No app Android, quando o banco ou a carteira do Google avisarem uma compra, aparece "Lançar R$ X?" e o lançamento já abre preenchido.</p>

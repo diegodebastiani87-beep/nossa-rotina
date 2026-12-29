@@ -5,6 +5,7 @@ import {
   restaurarCompromisso, salvarFamilia, useAgenda, type DadosComp
 } from '../data/agenda';
 import { useDia } from '../data/dia';
+import { useConexaoGoogle } from '../data/google';
 import { useCasa } from '../data/store';
 import { usePrefs } from '../data/preferencias';
 import {
@@ -67,6 +68,7 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
   const { compromissos, carregada } = useAgenda();
   const { tarefas } = useDia();
   const { hoje } = useCasa();
+  const { conexao } = useConexaoGoogle();
   const hojeIso = isoDia(hoje);
   const [aba, setAba] = useState<'proximos' | 'passados'>('proximos');
   const [form, setForm] = useState<{ c?: Compromisso } | null>(null);
@@ -107,6 +109,7 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
         <button className="chip" onClick={() => setResumo({ tipo: 'dia', data: hojeIso })}><Rot ic="calendario">Resumo de hoje</Rot></button>
         <button className="chip" onClick={() => setResumo({ tipo: 'semana', data: inicioSemana(hojeIso) })}><Rot ic="lista">Resumo da semana</Rot></button>
       </div>
+      {conexao?.estado === 'erro' && <div className="aviso warn" style={{ marginBottom: 14 }}>O Google Agenda está desconectado. <a href="#ajustes?conta">Conectar de novo</a></div>}
       {!carregada ? <div className="card"><div className="vazio">Carregando…</div></div>
         : lista.length ? lista.map(([d, { cs, ts }]) => (
           <div key={d} className="card ag-dia">

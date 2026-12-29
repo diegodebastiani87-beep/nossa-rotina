@@ -4,6 +4,7 @@
 //  - sem nada marcado (no dia ou, na segunda, na semana), não manda resumo
 //  - 30 min antes de cada compromisso com horário: lembrete para quem acompanha
 //  - compromisso "Só eu" (pessoas/{uid}/compromissos): resumo e lembrete só para quem criou
+//  - Google Agenda: envia compromissos, tarefas e rotina (google.mjs); lembrete garantido no Google não é repetido aqui
 // Cada envio fica registrado em casas/{casa}/envios (resumos) ou no próprio compromisso (lembrete), para não repetir.
 // Uso: CONTA_SERVICO='<json>' node enviar.mjs            (normal)
 //      ... node enviar.mjs --teste                         (manda um aviso de teste para todos os aparelhos)
@@ -11,6 +12,8 @@
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { getAuth } from 'firebase-admin/auth';
+import { sincronizar } from './google.mjs';
 
 const CASA = 'diego-eliane-2025-x7k9';
 const SITE = 'https://diegodebastiani87-beep.github.io/nossa-rotina/v2/';
@@ -90,6 +93,13 @@ if (TESTE) {
   process.exit(0);
 }
 
+// Google Agenda (precisa de GOOGLE_ID, que é público, e do segredo GOOGLE_SEGREDO); se falhar, os avisos abaixo seguem normalmente
+let avisadoNoGoogle = () => false;
+if (process.env.GOOGLE_ID && process.env.GOOGLE_SEGREDO && !SIMULAR) try {
+  avisadoNoGoogle = await sincronizar({ casa, cliente: { id: process.env.GOOGLE_ID.trim(), segredo: process.env.GOOGLE_SEGREDO.trim() }, membros: (await casa.get()).data()?.membros ?? {},
+    emailDaConta: async uid => (await getAuth().getUser(uid)).email ?? '', hoje: agora.dia, agora: agora.ms, site: SITE });
+} catch (e) { console.log(`Google Agenda: ${e.message}`); }
+
 const fimSemana = somaDias(agora.dia, 7);
 const ler = async (col, so) => (await col.where('data', '>=', agora.dia).where('data', '<=', fimSemana).get())
   .docs.map(d => ({ ...d.data(), id: d.id, ref: d.ref, ...(so ? { so: d.data().criadoPor || 'ninguém' } : {}) })).filter(c => c.status === 'ativo');
@@ -140,9 +150,9 @@ for (const c of comps) {
   const falta = (msDe(c.data, c.hora) - agora.ms) / 60000;
   const alvo = `${c.data} ${c.hora}`;
   if (falta <= 0 || falta > 35 || c.lembrete === alvo) continue;
-  console.log(`Lembrete (${alvo}, faltam ${Math.round(falta)} min)`);
-  const lista = await aparelhos(a => (c.so ? a.pessoa === c.so : c.acompanha === 'Ambos' || a.pessoa === c.acompanha));
-  await enviar(lista, {
+  console.log(`Lembrete (${alvo}, faltam ${Math.round(falta)} min)`); // quem tem o lembrete no Google não recebe este
+  const lista = await aparelhos(a => (c.so ? a.pessoa === c.so : c.acompanha === 'Ambos' || a.pessoa === c.acompanha) && !avisadoNoGoogle(a.pessoa, 'a:' + c.id, alvo));
+  if (lista.length) await enviar(lista, {
     titulo: `Em ${Math.max(1, Math.round(falta))} min: ${c.titulo}`,
     corpo: `${c.hora} · para ${c.interessado}${c.local ? ' · ' + c.local : ''}${!c.so && c.acompanha === 'Ambos' ? ' · os dois' : ''}`,
     rota: `#agenda?ver=${c.id}`, tag: 'lembrete-' + c.id, ttl: 3600

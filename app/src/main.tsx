@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { manterAtualizado } from './atualizar';
+import { lerVoltaGoogle } from './data/google';
 import { App } from './App';
 import { CasaProvider } from './data/store';
 import { ToastProvider } from './ui/base';
@@ -15,6 +16,7 @@ import './styles.css';
 import './visual.css';
 
 manterAtualizado();
+lerVoltaGoogle();
 
 /** Só carrega os dados da casa depois do login e da conta estar ligada a Diego ou Eliane. */
 function Portao() {
