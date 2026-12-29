@@ -434,3 +434,7 @@ button.md-tx { cursor: pointer; min-height: 40px; align-content: center; }
 .abertura p { margin: 10px 0 0; }
 .abertura ol { margin: 10px 0 0; padding-left: 22px; }
 .abertura li { margin-top: 6px; }
+
+/* janela aberta: a página de trás fica parada (no computador, ui/base.tsx guarda o lugar da barra de rolagem para nada se mexer) */
+html.travado { overflow: hidden; }
+.ov, .sheet { overscroll-behavior: contain; }

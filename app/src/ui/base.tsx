@@ -40,13 +40,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ===== Painel (bottom sheet no celular, janela central na web) =====
+// Com uma janela aberta, a página de trás não rola. A trava fica no <html> porque é ele que rola (no <body> não tem efeito, por causa do overflow-x: clip).
+// Conta as janelas: uma pode abrir antes de a outra fechar.
+let abertas = 0;
+function travarFundo() {
+  const h = document.documentElement;
+  if (++abertas === 1) { h.style.paddingRight = window.innerWidth - h.clientWidth + 'px'; h.classList.add('travado'); }
+  return () => { if (--abertas === 0) { h.classList.remove('travado'); h.style.paddingRight = ''; } };
+}
+
 /** livre: não segura a troca de versão do app (atualizar.ts), porque não há nada preenchido que se perca. */
 export function Sheet({ onClose, titulo, livre, children }: { onClose: () => void; titulo?: string; livre?: boolean; children: ReactNode }) {
+  useEffect(travarFundo, []);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);
-    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
+    return () => { document.removeEventListener('keydown', esc); };
   }, [onClose]);
   return (
     <div className="ov" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>

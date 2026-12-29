@@ -3,13 +3,14 @@ import { conectarGoogle, useConexaoGoogle, useVoltaGoogle } from '../data/google
 import type { EstadoAvisos } from '../data/push';
 import { useAuth } from '../data/auth';
 import { usePrefs } from '../data/preferencias';
+import { APK_NECESSARIO, LINK_APK, apkAntigo } from '../lib/aplicativo';
 import { Sheet, useToast } from '../ui/base';
 import { Rot } from '../ui/icones';
 
 // Pedidos na abertura do app. Tudo o que depende de um toque da pessoa (liberação, atualização do aplicativo…) entra aqui,
 // com o botão que já resolve, para ninguém precisar procurar em Ajustes. Abre toda vez que o app inicia,
 // até a pessoa aceitar ou confirmar que quer ignorar.
-interface Pedido { id: string; titulo: string; corpo: ReactNode; ic: string; botao: string; perde: string; fazer: () => void | Promise<void> }
+interface Pedido { id: string; titulo: string; corpo: ReactNode; ic: string; botao: string; perde: string; volta?: string; fazer: () => void | Promise<void> }
 
 const CHAVE = 'lar-em-dia:abertura';
 const lerIgnorados = (): string[] => { try { const l: unknown = JSON.parse(localStorage.getItem(CHAVE) ?? '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -43,11 +44,18 @@ export function Abertura({ podeMostrar }: { podeMostrar: boolean }) {
 
   const outra = quem === 'Diego' ? 'Eliane' : 'Diego';
   const email = estado.fase === 'dentro' ? estado.user.email ?? '' : '', semConta = estado.fase === 'dentro' && !!estado.reentrar;
+  const nome = quem === 'Eliane' ? 'Eli' : quem;
   const pedidos: Pedido[] = [];
+  if (apkAntigo()) pedidos.push({
+    id: 'apk-' + APK_NECESSARIO, ic: 'baixar', botao: 'Atualizar agora', fazer: () => { location.href = LINK_APK; },
+    titulo: quem === 'Diego' ? 'Diego, tem versão nova do app' : `${nome}, coloquei novas funções no app`,
+    perde: 'as novas funções não vão funcionar neste celular', volta: 'Quando sair outra versão, o app pede de novo.',
+    corpo: <p>{quem === 'Diego' ? 'Atualize' : 'Preciso que atualize'} a versão. Toque no botão, abra o arquivo que baixar e confirme em <b>Atualizar</b>. Nada do que está lançado se perde.</p>
+  });
   if (conexao === null || conexao?.estado === 'erro') pedidos.push({
     id: conexao ? 'google-caiu' : 'google', ic: 'calendario', botao: 'Liberar agora', fazer: () => conectarGoogle(email, 'inicio'),
     perde: 'os compromissos e as tarefas daqui não vão aparecer na sua agenda do Google, nem com lembrete por lá',
-    titulo: conexao ? `${quem}, o Google pediu sua liberação de novo` : `Oi, ${quem}! Falta só um toque seu`,
+    titulo: conexao ? `${nome}, o Google pediu sua liberação de novo` : `Oi, ${nome}! Falta só um toque seu`,
     corpo: <>
       <p>{conexao ? 'Sem ela, o que é marcado aqui para de aparecer na sua agenda do Google. É rapidinho:'
         : `Os compromissos, as tarefas e a rotina que você e ${outra} marcam aqui já podem aparecer sozinhos na sua agenda do Google, com lembrete no celular. É uma vez só:`}</p>
@@ -60,7 +68,7 @@ export function Abertura({ podeMostrar }: { podeMostrar: boolean }) {
     </>
   });
   if (avisos === 'desligado' && matchMedia('(pointer: coarse)').matches) pedidos.push({
-    id: 'avisos', ic: 'sino', botao: 'Ligar avisos', titulo: `${quem}, quer que eu te lembre?`,
+    id: 'avisos', ic: 'sino', botao: 'Ligar avisos', titulo: `${nome}, quer que eu te lembre?`,
     perde: 'este celular não recebe o resumo da manhã nem o lembrete antes dos compromissos',
     corpo: <p>Os avisos ainda estão desligados neste celular. Com eles, você recebe de manhã o que tem no dia e um lembrete antes dos compromissos. Toque no botão e depois em <b>Permitir</b>.</p>,
     fazer: async () => {
@@ -75,7 +83,7 @@ export function Abertura({ podeMostrar }: { podeMostrar: boolean }) {
 
   if (pronto) return (
     <Sheet onClose={fecharPronto} titulo="Tudo certo" livre>
-      <div className="abertura"><h3>Prontinho, {quem}!</h3>
+      <div className="abertura"><h3>Prontinho, {nome}!</h3>
         <p>Em até 5 minutos, os compromissos aparecem na sua agenda do Google. Daqui para a frente é tudo sozinho.</p></div>
       <button className="btn" onClick={fecharPronto}><Rot ic="check">Fechar</Rot></button>
     </Sheet>
@@ -83,9 +91,9 @@ export function Abertura({ podeMostrar }: { podeMostrar: boolean }) {
   if (!podeMostrar || semConta || !p) return null;
   if (certeza) return (
     <Sheet onClose={depois} titulo="Tem certeza?" livre>
-      <div className="abertura"><h3>Tem certeza, {quem}?</h3>
+      <div className="abertura"><h3>Tem certeza, {nome}?</h3>
         <p>Se ignorar, {p.perde}. Este pedido não abre mais.</p>
-        <p className="note">Se mudar de ideia, fica em Ajustes, na aba Conta.</p></div>
+        <p className="note">{p.volta ?? 'Se mudar de ideia, fica em Ajustes, na aba Conta.'}</p></div>
       <button className="btn" onClick={() => setCerteza(false)}>Voltar e ler de novo</button>
       <button className="btn dan" style={{ marginTop: 8 }} onClick={() => { ignorar(p.id); depois(); }}>Sim, ignorar</button>
     </Sheet>
