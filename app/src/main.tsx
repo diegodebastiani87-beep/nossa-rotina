@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
+import { manterAtualizado } from './atualizar';
 import { App } from './App';
 import { CasaProvider } from './data/store';
 import { ToastProvider } from './ui/base';
@@ -13,8 +13,7 @@ import '@fontsource-variable/inter';
 import './styles.css';
 import './visual.css';
 
-// PWA: guarda o app para abrir sem internet e se atualiza sozinho quando houver versão nova
-registerSW({ immediate: true });
+manterAtualizado();
 
 /** Só carrega os dados da casa depois do login e da conta estar ligada a Diego ou Eliane. */
 function Portao() {

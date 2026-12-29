@@ -25,7 +25,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt' = a versão nova espera; quem decide a hora de entrar é src/atualizar.ts
+      registerType: 'prompt',
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Lar em Dia',
