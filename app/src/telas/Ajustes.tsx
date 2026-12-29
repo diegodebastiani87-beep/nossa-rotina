@@ -8,7 +8,7 @@ import type { Cartao, Categoria } from '../types';
 import { Seg, useToast } from '../ui/base';
 import { BANCOS, bancoDoNome, Icone, PessoaRot, Rot } from '../ui/icones';
 import { CartaoMini, CartaoPrevia, EscolherBanco } from '../ui/cartao';
-import { CLIENTE_GOOGLE, conectarGoogle, desligarGoogle, useConexaoGoogle, useVoltaGoogle } from '../data/google';
+import { CLIENTE_GOOGLE, conectarGoogle, desligarGoogle, useConexaoGoogle } from '../data/google';
 import { estadoAvisos, ligarAvisos, type EstadoAvisos } from '../data/push';
 
 /** Liga as notificações da agenda (resumo da semana/dia e lembrete de 30 min) neste aparelho. */
@@ -42,10 +42,8 @@ function AvisosAgenda({ pessoa }: { pessoa: string }) {
 
 /** Autoriza (uma vez) o envio de compromissos, tarefas e rotina para o Google Agenda desta pessoa. */
 function GoogleAgenda({ pessoa, email }: { pessoa: string; email: string }) {
-  const toast = useToast();
   const { uid, conexao: c } = useConexaoGoogle();
   const [sair, setSair] = useState(false);
-  useVoltaGoogle(toast);
   if (!CLIENTE_GOOGLE) return null;
   const outra = pessoa === 'Diego' ? 'Eliane' : 'Diego', st = c?.estado;
   const txt = c === undefined ? 'Verificando…'
@@ -60,7 +58,7 @@ function GoogleAgenda({ pessoa, email }: { pessoa: string; email: string }) {
       <p className={st === 'erro' ? 'aviso warn' : 'note'}>{txt}</p>
       {!st && c === null && <p className="note">O que é da casa vai também para {outra}. "Só eu" vai apenas para o seu. Os convites de compromissos da casa entram já aceitos na sua agenda.</p>}
       {st === 'ligado' && <p className="note">O que tem hora, o Google avisa 30 min antes. Os resumos continuam no Lar em Dia. Para mudar ou excluir, use o Lar em Dia: o que for alterado direto no Google não volta para cá.</p>}
-      {(c === null || st === 'erro') && <button className="btn" onClick={() => conectarGoogle(email)}><Rot ic="calendario">{st === 'erro' ? 'Conectar de novo' : 'Conectar o Google Agenda'}</Rot></button>}
+      {(c === null || st === 'erro') && <button className="btn" onClick={() => conectarGoogle(email, 'ajustes?conta')}><Rot ic="calendario">{st === 'erro' ? 'Conectar de novo' : 'Conectar o Google Agenda'}</Rot></button>}
       {st === 'ligado' && (sair
         ? <div className="acts2"><button className="btn sec2" onClick={() => setSair(false)}>Manter</button><button className="btn dan" onClick={() => { setSair(false); void desligarGoogle(uid); }}>Desligar</button></div>
         : <button className="btn sec2" onClick={() => setSair(true)}>Desligar</button>)}

@@ -20,13 +20,16 @@ export function useConexaoGoogle() {
   const { estado } = useAuth();
   const uid = estado.fase === 'dentro' ? estado.user.uid : '';
   const [c, setC] = useState<Conexao | null>();
-  useEffect(() => { if (uid && CLIENTE_GOOGLE) return onSnapshot(ref(uid), s => setC((s.data() as Conexao | undefined) ?? null), () => setC(null)); }, [uid]);
+  useEffect(() => { if (uid && CLIENTE_GOOGLE) return onSnapshot(ref(uid), { includeMetadataChanges: true },
+    // sem internet na primeira vez, "não existe" pode ser só "ainda não baixou"
+    s => { if (s.exists() || !s.metadata.fromCache) setC((s.data() as Conexao | undefined) ?? null); }, e => console.error('Google Agenda:', e.message)); }, [uid]);
   return { uid, conexao: c };
 }
 
-export function conectarGoogle(email: string) {
+/** de: para onde o app volta depois da tela do Google. */
+export function conectarGoogle(email: string, de: 'inicio' | 'ajustes?conta') {
   const state = crypto.randomUUID();
-  localStorage.setItem(CHAVE, state);
+  localStorage.setItem(CHAVE, state + ' ' + de);
   location.href = ENDERECO + '?' + new URLSearchParams({
     client_id: CLIENTE_GOOGLE, redirect_uri: retorno(), response_type: 'code', scope: PERMISSAO,
     access_type: 'offline', prompt: 'consent', state, ...(email ? { login_hint: email } : {})
@@ -39,18 +42,20 @@ let volta: { codigo: string; erro: boolean } | null = null;
 export function lerVoltaGoogle() {
   const q = new URLSearchParams(location.search);
   if (!q.has('state') || !(q.has('code') || q.has('error'))) return;
-  const nosso = q.get('state') === localStorage.getItem(CHAVE);
+  const [state, de] = (localStorage.getItem(CHAVE) ?? '').split(' ');
+  const nosso = !!state && q.get('state') === state;
   localStorage.removeItem(CHAVE);
   if (nosso) volta = { codigo: q.get('code') ?? '', erro: !q.get('code') };
-  history.replaceState(null, '', location.pathname + (nosso ? '#ajustes?conta' : ''));
+  history.replaceState(null, '', location.pathname + (nosso ? '#' + de : ''));
 }
-export function useVoltaGoogle(avisar: (msg: string) => void) {
+export function useVoltaGoogle(aoVoltar: (ok: boolean) => void) {
   const { estado } = useAuth();
   const uid = estado.fase === 'dentro' ? estado.user.uid : '';
   useEffect(() => {
     if (!uid || !volta) return;
     const { codigo, erro } = volta; volta = null;
-    if (erro) { avisar('O Google Agenda não foi ligado: faltou permitir o acesso.'); return; }
+    aoVoltar(!erro);
+    if (erro) return;
     void semEsperar(setDoc(ref(uid), { estado: 'aguardando', codigo, retorno: retorno(), em: new Date().toISOString() }));
-  }, [uid, avisar]);
+  }, [uid, aoVoltar]);
 }

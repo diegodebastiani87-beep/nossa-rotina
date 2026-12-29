@@ -6,6 +6,7 @@ import { DIAS_SEMANA, idxLongo, MESES_LONGOS } from './lib/datas';
 import { Logo, Sheet } from './ui/base';
 import { Icone } from './ui/icones';
 import { Inicio } from './telas/Inicio';
+import { Abertura } from './telas/Abertura';
 import { Lancamentos } from './telas/Lancamentos';
 import { Lancar, type CuidadoLancar, type PresetLancar } from './telas/Lancar';
 import type { SubFatura } from './telas/Faturas';
@@ -205,6 +206,7 @@ export function App() {
         <button className={emMais || mais ? 'on' : ''} onClick={() => setMais(true)} aria-haspopup="dialog"><span className="ic"><Icone nome="pontos" /></span>Mais</button>
       </nav>
 
+      <Abertura podeMostrar={carregado && tela === 'inicio' && !mais} />
       {mais && <Sheet onClose={() => setMais(false)} titulo="Mais opções">
         <div className="mais-grade">
           {([['faturas', 'cartao', 'Faturas', 'Cartões e lançamentos de cada fatura'], ['parcelas', 'parcelas', 'Parcelas', 'Compras parceladas em andamento'],

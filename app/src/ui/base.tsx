@@ -40,7 +40,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ===== Painel (bottom sheet no celular, janela central na web) =====
-export function Sheet({ onClose, titulo, children }: { onClose: () => void; titulo?: string; children: ReactNode }) {
+/** livre: não segura a troca de versão do app (atualizar.ts), porque não há nada preenchido que se perca. */
+export function Sheet({ onClose, titulo, livre, children }: { onClose: () => void; titulo?: string; livre?: boolean; children: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);
@@ -49,7 +50,7 @@ export function Sheet({ onClose, titulo, children }: { onClose: () => void; titu
   }, [onClose]);
   return (
     <div className="ov" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={titulo} data-livre={livre || undefined}>
         <div className="grab" />
         {children}
       </div>

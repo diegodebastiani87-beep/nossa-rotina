@@ -5,7 +5,7 @@ import { podeTrocar } from './lib/atualizacao';
 function emUso() {
   const a = document.activeElement;
   return location.hash.startsWith('#lancar')
-    || !!document.querySelector('[role=dialog], .entrar button:disabled, .reentrar button:disabled')
+    || !!document.querySelector('[role=dialog]:not([data-livre]), .entrar button:disabled, .reentrar button:disabled')
     || (!!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 

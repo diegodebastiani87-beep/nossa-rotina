@@ -428,3 +428,9 @@ button.md-tx { cursor: pointer; min-height: 40px; align-content: center; }
 
 /* busca em Gastos */
 .busca { margin-bottom: 12px; }
+
+/* pedidos na abertura do app */
+.abertura { margin-bottom: 16px; line-height: 1.5; }
+.abertura p { margin: 10px 0 0; }
+.abertura ol { margin: 10px 0 0; padding-left: 22px; }
+.abertura li { margin-top: 6px; }
