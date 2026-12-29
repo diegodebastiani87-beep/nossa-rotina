@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
-import { getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getDoc, getDocFromServer, onSnapshot, setDoc } from 'firebase/firestore';
 import { app, refCasa } from './firebase';
 import type { Pessoa } from '../types';
 import { decidirEstado, normal, type Estado as EstadoLogin, type Sessao } from '../lib/sessao';
@@ -34,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [membros, setMembros] = useState<Record<string, Pessoa> | null | undefined>(undefined);
   const [erro, setErro] = useState<string>();
   const [recusada, setRecusada] = useState(false); // o banco não deixou esta conta ler a casa (regras fechadas)
+  const [tentativa, setTentativa] = useState(0);
   const [sessao, setSessao] = useState(lerSessao);
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u); setRecusada(false); if (!u) { setMembros(undefined); setSessao(lerSessao()); } }), []);
@@ -46,7 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (e.code === 'permission-denied') setRecusada(true); else setErro(e.message);
         setMembros(null);
       });
-  }, [user, sessao]);
+  }, [user, sessao, tentativa]);
+  // acesso recusado pode ser passageiro (regras em troca): tenta de novo sozinho, sem precisar reabrir o app
+  useEffect(() => {
+    if (!recusada) return;
+    const t = setInterval(() => { getDocFromServer(refCasa()).then(() => { setRecusada(false); setTentativa(n => n + 1); }, () => { /* continua sem acesso */ }); }, 15_000);
+    return () => clearInterval(t);
+  }, [recusada]);
 
   // (só no computador de desenvolvimento: ver as telas sem login, para conferir o layout; não existe no app publicado)
   const devSemLogin = import.meta.env.DEV && !!sessao && localStorage.getItem('lar-em-dia:dev-sem-login') === '1';

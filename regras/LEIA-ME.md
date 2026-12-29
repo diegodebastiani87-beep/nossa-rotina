@@ -7,7 +7,7 @@
 
 - Só as contas Google da lista `membros` da casa leem e gravam.
 - Particular (`casas/{casa}/pessoas/{uid}/...`): só a própria pessoa. Quem administra o Firebase ainda vê pelo painel.
-- O app antigo (index.html da `main`) para de funcionar, porque não tem login.
+- O app antigo (index.html da `main`) não funciona mais, porque não tem login; ele só leva ao Lar em Dia.
 - O robô de avisos continua: ele usa a conta de serviço, que não passa pelas regras.
 - A lista `membros` só muda pelo painel do Firebase.
 
@@ -19,11 +19,10 @@ Precisa de Java, `firebase-tools`, `firebase` e `@firebase/rules-unit-testing`. 
 
 ## Como ativar
 
-1. Publicar o app novo com o ajuste da tela "conta não autorizada" (`auth.tsx`).
-2. Diego e Eliane: abrir o app novo com internet, conferir que não aparece "entrar de novo" e que está sincronizado.
-   Lançamento guardado sem internet em aparelho sem login é recusado depois da ativação.
-3. No Firebase, Firestore > Regras: copiar as regras atuais para um arquivo (para poder voltar).
-4. Colar `firestore.rules` e publicar.
-5. Conferir nos dois celulares: abrir, lançar e excluir um gasto, abrir a agenda. Sem login, a leitura tem de ser negada.
+Não é preciso mexer nos celulares: o app se atualiza sozinho, o endereço antigo leva ao novo e, se algum aparelho estiver sem a conta, ele mostra "Entrar com Google".
 
-Para voltar atrás: colar de novo as regras copiadas no passo 3.
+1. No Firebase, Firestore > Regras: copiar as regras atuais para um arquivo (para poder voltar).
+2. Colar `firestore.rules` e publicar.
+3. Conferir que a leitura sem login é negada.
+
+Para voltar atrás: colar de novo as regras copiadas no passo 1. O app volta a funcionar sozinho em menos de meio minuto.

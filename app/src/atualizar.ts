@@ -1,4 +1,5 @@
 import { registerSW } from 'virtual:pwa-register';
+import { podeTrocar } from './lib/atualizacao';
 
 /** Recarregar agora atrapalharia? (lançamento aberto, janela aberta, campo em edição ou login em andamento) */
 function emUso() {
@@ -8,14 +9,40 @@ function emUso() {
     || (!!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 
+const PROCURAR = 60_000;
+
 /**
- * PWA: guarda o app para abrir sem internet e se atualiza sozinho.
- * A versão nova baixa por trás e só entra quando a pessoa sai do app (tela em segundo plano) ou o fecha.
- * Antes o app recarregava na hora, no meio do uso, e apagava o lançamento que estava na tela.
+ * PWA: guarda o app para abrir sem internet e se atualiza sozinho, sem ninguém precisar fechar ou reinstalar.
+ * Procura versão nova ao abrir, ao voltar para o app, quando a internet volta e a cada minuto com o app na tela.
+ * A troca é na hora se a pessoa ainda não tocou em nada ou saiu do app; se está usando, espera uma pausa (lib/atualizacao.ts),
+ * para nunca apagar um lançamento no meio.
  */
 export function manterAtualizado() {
-  let pronta = false;
-  const tentar = () => { if (pronta && document.visibilityState === 'hidden' && !emUso()) void atualizar(); };
-  const atualizar = registerSW({ immediate: true, onNeedRefresh: () => { pronta = true; tentar(); } });
-  document.addEventListener('visibilitychange', tentar);
+  let pronta = false, trocando = false, digitou = false, toque: number | null = null;
+  let registro: ServiceWorkerRegistration | undefined;
+  const visivel = () => document.visibilityState === 'visible';
+
+  const tentar = () => {
+    if (!pronta || trocando || !podeTrocar({ visivel: visivel(), emUso: emUso(), digitou, parado: toque === null ? null : Date.now() - toque })) return;
+    trocando = true;
+    void atualizar();
+  };
+  const procurar = () => { if (navigator.onLine !== false) registro?.update().catch(() => { /* sem conexão: tenta na próxima */ }); };
+
+  const atualizar = registerSW({
+    immediate: true,
+    onNeedRefresh: () => { pronta = true; tentar(); },
+    onRegisteredSW: (_url, r) => { registro = r; }
+  });
+
+  for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) window.addEventListener(e, () => { toque = Date.now(); }, { passive: true, capture: true });
+  window.addEventListener('input', () => { digitou = true; }, true);
+  window.addEventListener('hashchange', () => { digitou = false; });
+  window.addEventListener('online', procurar);
+  document.addEventListener('visibilitychange', () => {
+    if (visivel()) { toque = null; procurar(); }
+    tentar();
+  });
+  setInterval(() => { if (visivel()) procurar(); }, PROCURAR);
+  setInterval(tentar, 1000);
 }
