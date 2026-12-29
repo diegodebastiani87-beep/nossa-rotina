@@ -10,6 +10,17 @@ function emUso() {
 }
 
 const PROCURAR = 60_000;
+const RECARREGOU = 'lar-em-dia:recarregou';
+
+/** Recarrega para entrar na versão nova; no máximo uma vez por minuto, para nunca ficar recarregando sem parar. */
+function recarregar() {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(RECARREGOU) ?? 0) < 60_000) return false;
+    sessionStorage.setItem(RECARREGOU, String(Date.now()));
+  } catch { return false; }
+  location.reload();
+  return true;
+}
 
 /**
  * PWA: guarda o app para abrir sem internet e se atualiza sozinho, sem ninguém precisar fechar ou reinstalar.
@@ -26,13 +37,23 @@ export function manterAtualizado() {
     if (!pronta || trocando || !podeTrocar({ visivel: visivel(), emUso: emUso(), digitou, parado: toque === null ? null : Date.now() - toque })) return;
     trocando = true;
     void atualizar();
+    // A página aberta pela primeira vez neste navegador (ou recarregada com Ctrl+F5) não é avisada da troca: recarrega por conta própria.
+    setTimeout(() => { if (emUso() || !recarregar()) trocando = false; }, 4000);
   };
   const procurar = () => { if (navigator.onLine !== false) registro?.update().catch(() => { /* sem conexão: tenta na próxima */ }); };
 
   const atualizar = registerSW({
     immediate: true,
     onNeedRefresh: () => { pronta = true; tentar(); },
-    onRegisteredSW: (_url, r) => { registro = r; }
+    onRegisteredSW: (_url, r) => {
+      registro = r;
+      // com duas abas abertas ou depois de um Ctrl+F5, a versão nova pode entrar direto, sem passar por onNeedRefresh
+      r?.addEventListener('updatefound', () => {
+        const n = r.installing;
+        if (!r.active || !n) return; // primeira instalação: esta página já é a atual
+        n.addEventListener('statechange', () => { if (n.state === 'installed' || n.state === 'activated') { pronta = true; tentar(); } });
+      });
+    }
   });
 
   for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) window.addEventListener(e, () => { toque = Date.now(); }, { passive: true, capture: true });
