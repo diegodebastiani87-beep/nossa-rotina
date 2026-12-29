@@ -19,11 +19,11 @@ function Linha({ c, comDia, hoje }: { c: Compromisso; comDia?: boolean; hoje: st
 
 /** Tarefa ou cuidado pendente (ou já feito) hoje; compromissos usam a Linha acima. */
 function LinhaMeuDia({ l, feito, hoje, onClick }: { l: LinhaDia; feito?: boolean; hoje: string; onClick: () => void }) {
-  const t = l.k === 'tarefa' ? l.t.titulo : l.k === 'compromisso' ? l.a.titulo : l.k === 'registro' && !l.regs.every(r => r.revisao) ? l.c.nome : l.c.lembrete;
+  const t = l.k === 'tarefa' ? l.t.titulo : l.k === 'compromisso' ? l.a.titulo : l.k === 'registro' && !l.regs.every(r => r.revisao) || !l.c.ultima ? l.c.nome : l.c.lembrete;
   return (
     <button type="button" className="ai-linha" style={feito ? { opacity: .6 } : undefined} onClick={onClick}>
-      <span className="ai-hora num">{l.h || (l.k === 'tarefa' ? 'tarefa' : 'cuidado')}</span>
-      <span className="ai-t"><b>{t}</b><small>{feito ? 'Feito' : l.d < hoje ? 'Venceu ' + txtQuando(l.d, hoje) : 'Para hoje'}</small></span>
+      <span className="ai-hora num">{l.h || 'tarefa'}</span>
+      <span className="ai-t"><b>{t}</b><small>{feito ? 'Feito' : !l.d ? 'Sem data' : l.d < hoje ? 'Venceu ' + txtQuando(l.d, hoje) : 'Para hoje'}</small></span>
       <Icone nome={feito ? 'check' : 'dir'} tam={16} />
     </button>
   );
@@ -42,7 +42,7 @@ export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: 
   const ativos = compromissos.filter(c => c.status === 'ativo').sort(ordenar);
   const deHoje = ativos.filter(c => c.data === h);
   const semana = ativos.filter(c => c.data >= ini && c.data <= fim);
-  const md = montarDia({ ...dia, compromissos: [] }, h), pend = [...md.atrasado, ...md.hoje];
+  const md = montarDia({ ...dia, compromissos: [] }, h), pend = [...md.atrasado, ...md.hoje, ...md.semData];
   const frase = mensagemDoDia(h);
   const copiar = async () => {
     try { await navigator.clipboard.writeText(frase); toast('Frase copiada'); }

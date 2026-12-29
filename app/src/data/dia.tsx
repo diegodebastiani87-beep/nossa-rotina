@@ -88,13 +88,13 @@ export type DadosCuidado = Pick<Cuidado, 'nome' | 'lembrete' | 'revisao' | 'cada
 export function criarCuidado(uid: string, d: DadosCuidado, ultima: string, por: string) {
   const { vis, ...x } = d, r = doc(col(uid, vis, 'cuidados')), g = doc(col(uid, vis, 'registros'));
   return lote(b => {
-    b.set(r, { ...x, ultima, base: ultima, proxima: somaPeriodo(ultima, d.cada, d.un), criadoPor: por, criadoEm: agora() });
-    b.set(g, { cuidado: r.id, data: ultima, revisao: false, por, criadoEm: agora() });
-  }, b => { b.delete(r); b.delete(g); });
+    b.set(r, { ...x, ultima, base: ultima, proxima: ultima ? somaPeriodo(ultima, d.cada, d.un) : '', criadoPor: por, criadoEm: agora() });
+    if (ultima) b.set(g, { cuidado: r.id, data: ultima, revisao: false, por, criadoEm: agora() });
+  }, b => { b.delete(r); if (ultima) b.delete(g); });
 }
 export function editarCuidado(uid: string, c: Cuidado, d: DadosCuidado, registros: Registro[]) {
   const { vis, ...x } = d, mudou = d.cada !== c.cada || d.un !== c.un;
-  const novo = { ...semId(c), ...x, proxima: mudou ? somaPeriodo(c.base, d.cada, d.un) : c.proxima };
+  const novo = { ...semId(c), ...x, proxima: mudou && c.base ? somaPeriodo(c.base, d.cada, d.un) : c.proxima };
   const regs = vis === c.vis ? [] : registros.filter(r => r.cuidado === c.id && r.vis === c.vis);
   const mover = (b: WriteBatch, de: Visibilidade, para: Visibilidade, dados: object) => {
     if (de !== para) { b.delete(ref(uid, de, 'cuidados', c.id)); regs.forEach(r => { b.delete(ref(uid, de, 'registros', r.id)); b.set(ref(uid, para, 'registros', r.id), semId(r)); }); }

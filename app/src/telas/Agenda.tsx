@@ -82,11 +82,12 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
 
   const lista = useMemo(() => {
     const l = compromissos.filter(c => (aba === 'proximos' ? c.data >= hojeIso && c.status !== 'cancelado' : c.data < hojeIso || c.status === 'cancelado'));
-    const g = new Map(agruparPorDia(l).map(([d, cs]) => [d, { cs, ts: [] as Tarefa[] }]));
+    const g = new Map(agruparPorDia(l).map(([d, cs]) => [d, { cs, ts: [] as Tarefa[]}]));
+    const dia = (d: string) => { if (!g.has(d)) g.set(d, { cs: [], ts: [] }); return g.get(d)!; };
     for (const t of tarefas) {
       if (aba === 'proximos' ? t.feito || t.data < hojeIso : !t.feito && t.data >= hojeIso) continue;
-      if (!g.has(t.data)) g.set(t.data, { cs: [], ts: [] });
-      g.get(t.data)!.ts.push(t);
+      const d = t.data || t.feitoEm; // sem data: só entra depois de feita, no dia em que foi feita
+      if (d) dia(d).ts.push(t);
     }
     const o = [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     o.forEach(([, x]) => x.ts.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99')));

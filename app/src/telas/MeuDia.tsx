@@ -19,7 +19,7 @@ import type { CuidadoLancar } from './Lancar';
 import { corDa } from './LancRow';
 
 export type AbaDia = 'hoje' | 'agenda' | 'cuidados';
-type Aberto = { k: 'tarefa'; id?: string } | { k: 'cuidado'; id?: string } | { k: 'fiz'; id: string; revisar: boolean } | { k: 'historico'; id: string } | null;
+type Aberto = { k: 'tarefa'; id?: string; semData?: boolean } | { k: 'cuidado'; id?: string } | { k: 'fiz'; id: string; revisar: boolean } | { k: 'historico'; id: string } | null;
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const SoEu = ({ vis }: { vis: Visibilidade }) => (vis === 'eu' ? <span className="tag md-eu"><Icone nome="pessoa" tam={11} traco={2.4} /> Só eu</span> : null);
@@ -39,14 +39,14 @@ export function MeuDia({ aba, setAba, abrir, limparAbrir, lancar }: {
   const tarefa = aberto?.k === 'tarefa' && aberto.id ? tarefas.find(t => t.id === aberto.id) : undefined;
   return (
     <>
-      <Seg valor={aba} onChange={setAba} opcoes={[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['cuidados', 'Cuidados']]} />
+      <Seg valor={aba} onChange={setAba} opcoes={[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['cuidados', 'Tarefas']]} />
       <div className="md-corpo">
         {aba === 'hoje' && <Hoje abrir={setAberto} />}
         {aba === 'agenda' && <Agenda abrir={abrir} limparAbrir={limparAbrir} abrirTarefa={id => setAberto({ k: 'tarefa', id })} />}
         {aba === 'cuidados' && <Cuidados abrir={setAberto} />}
       </div>
-      {aberto?.k === 'tarefa' && (!aberto.id || tarefa) && <FormTarefa t={tarefa} fechar={fechar} />}
-      {aberto?.k === 'cuidado' && (!aberto.id || cuidado) && <FormCuidado c={cuidado} fechar={fechar} />}
+      {aberto?.k === 'tarefa' && (!aberto.id || tarefa) && <FormTarefa t={tarefa} semData={aberto.semData} fechar={fechar} rotina={() => setAberto({ k: 'cuidado' })} />}
+      {aberto?.k === 'cuidado' && (!aberto.id || cuidado) && <FormCuidado c={cuidado} fechar={fechar} simples={() => setAberto({ k: 'tarefa', semData: true })} />}
       {aberto?.k === 'fiz' && cuidado && <Fiz c={cuidado} revisar={aberto.revisar} fechar={fechar} lancar={lancar} />}
       {aberto?.k === 'historico' && cuidado && <Historico c={cuidado} fechar={fechar} lancar={lancar}
         editar={() => setAberto({ k: 'cuidado', id: cuidado.id })} fiz={() => setAberto({ k: 'fiz', id: cuidado.id, revisar: false })} />}
@@ -61,16 +61,17 @@ function Hoje({ abrir }: { abrir: (a: Aberto) => void }) {
   const { hoje } = useCasa();
   const h = isoDia(hoje);
   const l = useMemo(() => montarDia({ ...dia, compromissos }, h), [dia, compromissos, h]);
-  const n = l.atrasado.length + l.hoje.length, f = l.feitos.length;
+  const n = l.atrasado.length + l.hoje.length, f = l.feitos.length, s = l.semData.length;
   return (
     <>
       <div className="ag-topo">
-        <span className="note">{n ? `${n} ${n === 1 ? 'coisa pendente' : 'coisas pendentes'}` : 'Nada pendente'}{f ? `, ${f} ${f === 1 ? 'feita' : 'feitas'} hoje` : ''}</span>
+        <span className="note">{n ? `${n} ${n === 1 ? 'coisa pendente' : 'coisas pendentes'}` : 'Nada pendente'}{s ? `, ${s} sem data` : ''}{f ? `, ${f} ${f === 1 ? 'feita' : 'feitas'} hoje` : ''}</span>
         <button className="btn" onClick={() => abrir({ k: 'tarefa' })}><Rot ic="mais">Nova tarefa</Rot></button>
       </div>
       {!dia.carregado ? <div className="card"><div className="vazio">Carregando…</div></div> : <>
         <Bloco titulo="Atrasado" linhas={l.atrasado} abrir={abrir} />
         <Bloco titulo="Hoje" hoje linhas={[...l.hoje, ...l.feitos]} abrir={abrir} vazio="Nada para hoje." />
+        <Bloco titulo="Sem data, até fazer" linhas={l.semData} abrir={abrir} />
         <Bloco titulo="Próximos 7 dias" linhas={l.proximos} abrir={abrir} />
       </>}
     </>
@@ -97,7 +98,7 @@ function Linha({ l, abrir }: { l: LinhaDia; abrir: (a: Aberto) => void }) {
   const { gastos, hoje } = useCasa();
   const toast = useToast(), tentar = useTentar();
   const h = isoDia(hoje);
-  const Selo = ({ antes = '' }: { antes?: string }) => <span className={'tag' + (l.d < h ? ' warn' : '')}>{antes}{l.d < h && l.k === 'cuidado' ? 'Venceu ' + txtQuando(l.d, h) : capital(txtQuando(l.d, h))}{l.h ? ' às ' + l.h : ''}</span>;
+  const Selo = () => <span className={'tag' + (l.d && l.d < h ? ' warn' : '')}>{!l.d ? 'Sem data' : l.d < h && l.k === 'cuidado' ? 'Venceu ' + txtQuando(l.d, h) : capital(txtQuando(l.d, h))}{l.h ? ' às ' + l.h : ''}</span>;
 
   if (l.k === 'tarefa') {
     const t = l.t;
@@ -143,14 +144,14 @@ function Linha({ l, abrir }: { l: LinhaDia; abrir: (a: Aberto) => void }) {
       </div>
     );
   }
-  const vencido = l.d <= h;
+  const vencido = !!l.d && l.d <= h, nome = c.ultima ? c.lembrete : c.nome;
   const amanha = () => void tentar(async () => { const d = await adiarCuidado(uid, c, somaDias(h, 1)); toast('Ficou para amanhã', d); });
   return (
     <div className="md-item">
-      <Check rotulo={`Registrar: ${c.lembrete}`} onClick={() => abrir({ k: 'fiz', id: c.id, revisar: c.revisao })} />
+      <Check rotulo={`Registrar: ${nome}`} onClick={() => abrir({ k: 'fiz', id: c.id, revisar: c.revisao && !!c.ultima })} />
       <button type="button" className="md-tx" onClick={() => abrir({ k: 'historico', id: c.id })}>
-        <span className="ag-t">{c.lembrete}</span>
-        <span className="note">Feito em {fmtData(c.ultima)}</span>
+        <span className="ag-t">{nome}</span>
+        <span className="note">{c.ultima ? `Feito em ${fmtData(c.ultima)}` : `Depois de feito, a cada ${txtIntervalo(c)}`}</span>
         <span className="ag-s"><Selo /><SoEu vis={c.vis} /></span>
       </button>
       {vencido && <button type="button" className="btn sec2 sm" onClick={amanha}>Amanhã</button>}
@@ -158,36 +159,39 @@ function Linha({ l, abrir }: { l: LinhaDia; abrir: (a: Aberto) => void }) {
   );
 }
 
-// ===== Cuidados =====
+// ===== Tarefas: pendências sem data e a rotina da casa (no código, "cuidados") =====
 function Cuidados({ abrir }: { abrir: (a: Aberto) => void }) {
-  const { cuidados, registros, carregado } = useDia();
+  const { tarefas, cuidados, registros, carregado } = useDia();
   const { categorias, hoje } = useCasa();
   const h = isoDia(hoje);
   const lista = [...cuidados].sort((a, b) => a.proxima.localeCompare(b.proxima) || a.nome.localeCompare(b.nome));
+  const simples = montarDia({ tarefas, cuidados: [], registros: [], compromissos: [] }, h).semData;
   return (
     <>
       <div className="ag-topo">
-        <span className="note md-frase">Registre o que fez e o app marca a próxima data.</span>
-        <button className="btn" onClick={() => abrir({ k: 'cuidado' })}><Rot ic="mais">Novo cuidado</Rot></button>
+        <span className="note md-frase">Pendências e rotina da casa.</span>
+        <button className="btn" onClick={() => abrir({ k: 'tarefa', semData: true })}><Rot ic="mais">Nova tarefa</Rot></button>
       </div>
-      <div className="card">
-        {!carregado ? <div className="vazio">Carregando…</div> : !lista.length ? <div className="vazio">Nenhum cuidado ainda. Exemplos: corte de grama, corte de cabelo, limpeza da calha.</div>
+      {carregado && <Bloco titulo="Pendências sem data" linhas={simples} abrir={abrir} vazio="Nenhuma pendência." />}
+      <section className="card ag-dia" aria-label="Rotina">
+        <div className="ag-dia-t">Rotina</div>
+        {!carregado ? <div className="vazio">Carregando…</div> : !lista.length ? <div className="vazio">Nada na rotina ainda. Exemplos: corte de grama, corte de cabelo, limpeza da calha.</div>
           : lista.map(c => (
             <div key={c.id} className="md-item cui">
               <IconeCategoria nome={c.categoria} cor={corDa(categorias, c.categoria)} />
               <div className="md-tx">
                 <span className="ag-t">{c.nome}</span>
-                <span className="note">Feito em {fmtData(c.ultima)}<br />{c.revisao ? c.lembrete : 'Próximo'}: <b>{txtQuando(c.proxima, h)}</b></span>
-                <span className="ag-s">{c.proxima < h && <span className="tag warn">Venceu</span>}<span className="tag">A cada {txtIntervalo(c)}</span><SoEu vis={c.vis} /></span>
+                <span className="note">{c.ultima ? <>Feito em {fmtData(c.ultima)}<br />{c.revisao ? c.lembrete : 'Próximo'}: <b>{txtQuando(c.proxima, h)}</b></> : <>Ainda não feito. <b>Aparece todo dia até fazer.</b></>}</span>
+                <span className="ag-s">{c.proxima && c.proxima < h && <span className="tag warn">Venceu</span>}<span className="tag">A cada {txtIntervalo(c)}</span><SoEu vis={c.vis} /></span>
                 <span className="md-links">
                   <button type="button" className="linkbtn" onClick={() => abrir({ k: 'historico', id: c.id })}>Ver histórico ({historicoPorData(registros.filter(r => r.cuidado === c.id && r.vis === c.vis), []).length})</button>
                   <button type="button" className="linkbtn" aria-label={'Editar ' + c.nome} onClick={() => abrir({ k: 'cuidado', id: c.id })}>Editar</button>
                 </span>
               </div>
-              <button type="button" className="btn sec2 sm" aria-label={'Fiz: ' + c.nome} onClick={() => abrir({ k: 'fiz', id: c.id, revisar: c.revisao && c.proxima <= h })}>Fiz</button>
+              <button type="button" className="btn sec2 sm" aria-label={'Fiz: ' + c.nome} onClick={() => abrir({ k: 'fiz', id: c.id, revisar: c.revisao && !!c.proxima && c.proxima <= h })}>Fiz</button>
             </div>
           ))}
-      </div>
+      </section>
     </>
   );
 }
@@ -214,27 +218,39 @@ function Intervalo({ rotulo, cada, un, set }: { rotulo: string; cada: string; un
 }
 const lerCada = (s: string) => { const n = Number(s); return Number.isInteger(n) && n >= 1 && n <= 999 ? n : 0; };
 
+/** Ao criar: tarefa simples ou de rotina. */
+function Tipo({ rotina, trocar }: { rotina: boolean; trocar: () => void }) {
+  return (
+    <div><label className="l">Tipo</label>
+      <Seg className="tog" valor={rotina ? 'r' : 's'} onChange={v => { if ((v === 'r') !== rotina) trocar(); }} opcoes={[['s', 'Simples'], ['r', 'Rotina']]} />
+      <div className="note" style={{ marginTop: 6 }}>{rotina ? 'Volta sozinha depois de feita, com histórico e custos. Ex.: corte de grama.' : 'Uma pendência ou algo com dia marcado. Ex.: trocar a tomada.'}</div>
+    </div>
+  );
+}
+
 // ===== tarefa =====
-function FormTarefa({ t, fechar }: { t?: Tarefa; fechar: () => void }) {
+function FormTarefa({ t, semData, fechar, rotina }: { t?: Tarefa; semData?: boolean; fechar: () => void; rotina: () => void }) {
   const { uid } = useDia();
   const { quem } = usePrefs();
   const { hoje } = useCasa();
   const toast = useToast(), tentar = useTentar();
   const h = isoDia(hoje);
   const [titulo, setTitulo] = useState(t?.titulo ?? '');
-  const [data, setData] = useState(t?.data ?? h);
+  const [data, setData] = useState(t?.data || h);
+  const [quando, setQuando] = useState<'data' | 'sem'>((t ? !t.data : semData) ? 'sem' : 'data');
+  const sem = quando === 'sem';
   const [hora, setHora] = useState(t?.hora ?? '');
   const [repete, setRepete] = useState<Repete>(t?.repete ?? '');
   const [vis, setVis] = useState<Visibilidade>(t?.vis ?? 'eu');
   const [salvando, setSalvando] = useState(false);
   const salvar = async () => {
     if (!titulo.trim()) return toast('Diga o que é a tarefa.');
-    if (!data) return toast('Escolha o dia.');
-    const d = { titulo: titulo.trim(), data, hora, repete, vis };
+    if (!sem && !data) return toast('Escolha o dia.');
+    const d = { titulo: titulo.trim(), data: sem ? '' : data, hora: sem ? '' : hora, repete: sem ? '' as const : repete, vis };
     setSalvando(true);
     const ok = await tentar(async () => {
       if (t) { const u = await editarTarefa(uid, t, d); toast('Tarefa atualizada', u); }
-      else { const u = await criarTarefa(uid, d, quem); toast('Tarefa criada', u); }
+      else { const u = await criarTarefa(uid, d, quem); toast(sem ? 'Tarefa criada. Aparece todo dia até fazer.' : 'Tarefa criada e na Agenda', u); }
     });
     setSalvando(false);
     if (ok) fechar();
@@ -244,13 +260,16 @@ function FormTarefa({ t, fechar }: { t?: Tarefa; fechar: () => void }) {
     <Sheet onClose={fechar} titulo={t ? 'Editar tarefa' : 'Nova tarefa'}>
       <h3>{t ? 'Editar tarefa' : 'Nova tarefa'}</h3>
       <div className="form-ed">
-        <div><label className="l" htmlFor="mdT">O que é</label><input id="mdT" className="inp" autoFocus={!t} placeholder="Ex.: pagar o IPVA, ligar para o contador" value={titulo} onChange={e => setTitulo(e.target.value)} /></div>
-        <div className="row2">
+        {!t && <Tipo rotina={false} trocar={rotina} />}
+        <div><label className="l" htmlFor="mdT">O que é</label><input id="mdT" className="inp" placeholder="Ex.: pagar o IPVA, trocar a tomada" value={titulo} onChange={e => setTitulo(e.target.value)} /></div>
+        <div><label className="l">Quando</label><Seg className="tog" valor={quando} onChange={setQuando} opcoes={[['data', 'Com data'], ['sem', 'Sem data']]} />
+          {sem && <div className="note" style={{ marginTop: 6 }}>Sem pressa: aparece em Hoje todos os dias, até você marcar como feita.</div>}</div>
+        {!sem && <><div className="row2">
           <div><label className="l" htmlFor="mdD">Dia</label><input id="mdD" type="date" className="inp" value={data} onChange={e => setData(e.target.value)} /></div>
           <div><label className="l" htmlFor="mdH">Hora (opcional)</label><input id="mdH" type="time" className="inp" value={hora} onChange={e => setHora(e.target.value)} /></div>
         </div>
         <div><label className="l" htmlFor="mdR">Repetir</label><select id="mdR" className="inp" value={repete} onChange={e => setRepete(e.target.value as Repete)}>{REPETE.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
-          {repete && data && <div className="note" style={{ marginTop: 6 }}>Quando marcar como feita, volta em <b>{fmtData(proximaRepeticao({ data, repete, ancora: t && t.data === data ? t.ancora : data }, h))}</b>.</div>}</div>
+          {repete && data && <div className="note" style={{ marginTop: 6 }}>Quando marcar como feita, volta em <b>{fmtData(proximaRepeticao({ data, repete, ancora: t && t.data === data ? t.ancora : data }, h))}</b>.</div>}</div></>}
         <QuemVe vis={vis} set={setVis} criadoPor={t?.criadoPor} />
       </div>
       <div className="acts2"><button className="btn sec2" onClick={fechar}>Cancelar</button><button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button></div>
@@ -261,7 +280,7 @@ function FormTarefa({ t, fechar }: { t?: Tarefa; fechar: () => void }) {
 
 // ===== cuidado: novo / editar =====
 const NOVA_CAT = '\u0000nova', NOVA_SUB = '\u0000sub';
-function FormCuidado({ c, fechar }: { c?: Cuidado; fechar: () => void }) {
+function FormCuidado({ c, fechar, simples }: { c?: Cuidado; fechar: () => void; simples: () => void }) {
   const { uid, registros } = useDia();
   const { categorias, hoje } = useCasa();
   const { quem } = usePrefs();
@@ -270,6 +289,7 @@ function FormCuidado({ c, fechar }: { c?: Cuidado; fechar: () => void }) {
   const [nome, setNome] = useState(c?.nome ?? '');
   const [lembrete, setLembrete] = useState(c?.revisao ? c.lembrete : '');
   const [ultima, setUltima] = useState(h);
+  const [jaFez, setJaFez] = useState<'s' | 'n'>('s');
   const [cada, setCada] = useState(String(c?.cada ?? 30));
   const [un, setUn] = useState<Unidade>(c?.un ?? 'd');
   const [categoria, setCategoria] = useState(c?.categoria ?? categorias[0]?.nome ?? '');
@@ -278,11 +298,11 @@ function FormCuidado({ c, fechar }: { c?: Cuidado; fechar: () => void }) {
   const [vis, setVis] = useState<Visibilidade>(c?.vis ?? 'eu');
   const [salvando, setSalvando] = useState(false);
   const cat = categorias.find(x => x.nome === categoria), n = lerCada(cada);
-  const proxima = !n ? '' : c ? (n === c.cada && un === c.un ? c.proxima : somaPeriodo(c.base, n, un)) : ultima ? somaPeriodo(ultima, n, un) : '';
+  const proxima = !n ? '' : c ? (n === c.cada && un === c.un || !c.base ? c.proxima : somaPeriodo(c.base, n, un)) : ultima && jaFez === 's' ? somaPeriodo(ultima, n, un) : '';
   const salvar = async () => {
     if (!nome.trim()) return toast('Diga o que você faz.');
     if (!n) return toast('Informe o intervalo, de 1 a 999.');
-    if (!c && (!ultima || ultima > h)) return toast('A última vez não pode ser uma data futura.');
+    if (!c && jaFez === 's' && (!ultima || ultima > h)) return toast('A última vez não pode ser uma data futura.');
     const novaCat = categoria === NOVA_CAT, novaSub = sub === NOVA_SUB, x = nova.trim();
     if ((novaCat || novaSub) && !x) return toast(novaCat ? 'Dê um nome para a categoria.' : 'Dê um nome para a subcategoria.');
     const igual = (a: string) => a.toLowerCase() === x.toLowerCase();
@@ -294,20 +314,23 @@ function FormCuidado({ c, fechar }: { c?: Cuidado; fechar: () => void }) {
     const ok = await tentar(async () => {
       if (novaCat && !categorias.some(k => k.nome === catFim)) await salvarCategorias([...categorias, { nome: catFim, cor: '#6b7280', subs: [] }]);
       else if (novaSub && cat && !cat.subs.includes(subFim)) await salvarCategorias(categorias.map(k => (k.nome === cat.nome ? { ...k, subs: [...k.subs, subFim] } : k)));
-      if (c) { const u = await editarCuidado(uid, c, d, registros); toast('Cuidado atualizado', u); }
-      else { const u = await criarCuidado(uid, d, ultima, quem); toast(`Cuidado criado. Próximo: ${fmtData(proxima)}`, u); }
+      if (c) { const u = await editarCuidado(uid, c, d, registros); toast('Rotina atualizada', u); }
+      else { const u = await criarCuidado(uid, d, jaFez === 's' ? ultima : '', quem); toast(proxima ? `Rotina criada. Próximo: ${fmtData(proxima)}` : 'Rotina criada. Aparece todo dia até fazer.', u); }
     });
     setSalvando(false);
     if (ok) fechar();
   };
-  const excluir = () => { fechar(); void tentar(async () => { const u = await excluirCuidado(uid, c!, registros); toast('Cuidado e histórico excluídos. As despesas continuam em Gastos.', u); }); };
+  const excluir = () => { fechar(); void tentar(async () => { const u = await excluirCuidado(uid, c!, registros); toast('Rotina e histórico excluídos. As despesas continuam em Gastos.', u); }); };
   return (
-    <Sheet onClose={fechar} titulo={c ? 'Editar cuidado' : 'Novo cuidado'}>
-      <h3>{c ? 'Editar cuidado' : 'Novo cuidado'}</h3>
+    <Sheet onClose={fechar} titulo={c ? 'Editar rotina' : 'Nova tarefa'}>
+      <h3>{c ? 'Editar rotina' : 'Nova tarefa'}</h3>
       <div className="form-ed">
-        <div><label className="l" htmlFor="mdC">O que você faz</label><input id="mdC" className="inp" autoFocus={!c} placeholder="Ex.: limpeza da calha" value={nome} onChange={e => setNome(e.target.value)} /></div>
+        {!c && <Tipo rotina trocar={simples} />}
+        <div><label className="l" htmlFor="mdC">O que você faz</label><input id="mdC" className="inp" placeholder="Ex.: limpeza da calha" value={nome} onChange={e => setNome(e.target.value)} /></div>
         <div><label className="l" htmlFor="mdX">Só revisar depois? Diga o quê (opcional)</label><input id="mdX" className="inp" placeholder="Ex.: revisar as calhas" value={lembrete} onChange={e => setLembrete(e.target.value)} /></div>
-        {!c && <div><label className="l" htmlFor="mdQ">Última vez</label><input id="mdQ" type="date" className="inp" max={h} value={ultima} onChange={e => setUltima(e.target.value)} /></div>}
+        {!c && <div><label className="l">Já fez alguma vez?</label><Seg className="tog" valor={jaFez} onChange={setJaFez} opcoes={[['s', 'Já fiz'], ['n', 'Ainda não']]} />
+          {jaFez === 'n' && <div className="note" style={{ marginTop: 6 }}>Sem data: aparece em Hoje todos os dias, até você marcar "Fiz". Depois, segue o intervalo abaixo.</div>}</div>}
+        {!c && jaFez === 's' && <div><label className="l" htmlFor="mdQ">Última vez</label><input id="mdQ" type="date" className="inp" max={h} value={ultima} onChange={e => setUltima(e.target.value)} /></div>}
         <Intervalo rotulo={c ? 'Repetir a cada' : 'Lembrar após'} cada={cada} un={un} set={(a, b) => { setCada(a); setUn(b); }} />
         <div className="row2">
           <div><label className="l" htmlFor="mdCat">Categoria</label><select id="mdCat" className="inp" value={categoria} onChange={e => { setCategoria(e.target.value); setSub(''); setNova(''); }}>
@@ -321,7 +344,7 @@ function FormCuidado({ c, fechar }: { c?: Cuidado; fechar: () => void }) {
         {proxima && <div className="note">Próximo: <b>{fmtData(proxima)}</b></div>}
       </div>
       <div className="acts2"><button className="btn sec2" onClick={fechar}>Cancelar</button><button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button></div>
-      {c && <button className="btn dan" style={{ marginTop: 8 }} onClick={excluir}><Rot ic="lixeira">Excluir cuidado</Rot></button>}
+      {c && <button className="btn dan" style={{ marginTop: 8 }} onClick={excluir}><Rot ic="lixeira">Excluir rotina</Rot></button>}
     </Sheet>
   );
 }
@@ -392,7 +415,7 @@ function Historico({ c, fechar, lancar, editar, fiz }: { c: Cuidado; fechar: () 
   return (
     <Sheet onClose={fechar} titulo={c.nome}>
       <h3>{c.nome}</h3>
-      <div className="note">{c.revisao ? c.lembrete : 'Próximo'}: {fmtData(c.proxima)} · a cada {txtIntervalo(c)}</div>
+      <div className="note">{c.proxima ? `${c.revisao ? c.lembrete : 'Próximo'}: ${fmtData(c.proxima)}` : 'Sem data, até fazer'} · a cada {txtIntervalo(c)}</div>
       <div className="det">
         <div><div className="k">Total em {ano}</div><div className="v num">{brl(somaCustos(doAno.map(d => ({ v: d.total }))))}</div></div>
         <div><div className="k">Feito em {ano}</div><div className="v">{vezes} {vezes === 1 ? 'vez' : 'vezes'}</div></div>

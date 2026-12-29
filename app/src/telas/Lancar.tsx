@@ -193,10 +193,10 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   return (
     <div className="card">
       {cui && <div className="aviso-banco md-cuidado"><Icone nome="check" tam={18} /><span>
-        <b>{cui.nome}</b>, feito em {fmtData(cuidado.data)}. {regDoDia ? 'Já registrado.' : 'O cuidado é registrado quando você salvar a despesa.'}
+        <b>{cui.nome}</b>, feito em {fmtData(cuidado.data)}. {regDoDia ? 'Já registrado.' : 'A tarefa é registrada quando você salvar a despesa.'}
         {custosDoDia.map(({ g, v }) => <span key={g.id} className="md-custo"><span>{g.observacao || g.descricao}</span><span className="num">{brl(v)}</span></span>)}
         {custosDoDia.length > 0 && <span className="md-custo"><b>Total até agora</b><b className="num">{brl(somaCustos(custosDoDia))}</b></span>}
-        {cui.vis === 'eu' && <small style={{ display: 'block', marginTop: 4 }}>O cuidado é só seu, mas a despesa aparece em Gastos para {prefs.quem === 'Diego' ? 'Eliane' : 'Diego'}: local, valor, categoria e detalhes.</small>}
+        {cui.vis === 'eu' && <small style={{ display: 'block', marginTop: 4 }}>A tarefa é só sua, mas a despesa aparece em Gastos para {prefs.quem === 'Diego' ? 'Eliane' : 'Diego'}: local, valor, categoria e detalhes.</small>}
         <button type="button" className="linkbtn" onClick={() => { if (regDoDia) concluirCuidado(); else void semCusto(); }}>{regDoDia ? 'Concluir sem outro custo' : 'Não teve custo, só registrar'}</button>
       </span></div>}
       {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}

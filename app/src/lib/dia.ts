@@ -12,7 +12,7 @@ export interface Tarefa {
   id: string;
   vis: Visibilidade;    // vem do lugar onde está guardada, não é gravado
   titulo: string;
-  data: string;         // AAAA-MM-DD
+  data: string;         // AAAA-MM-DD, ou '' = sem data: aparece todo dia até ser feita
   hora: string;         // HH:MM ou ''
   repete: Repete;
   ancora?: string;      // data original da série: dia 31 volta a ser 31 depois de um mês mais curto
@@ -33,7 +33,7 @@ export interface Cuidado {
   un: Unidade;
   categoria: string;
   subcategoria: string;
-  ultima: string;       // última vez que foi feito
+  ultima: string;       // última vez que foi feito ('' = ainda não foi: aparece todo dia até ser feito)
   base: string;         // última vez que foi feito ou revisado: de onde se conta o próximo
   proxima: string;
   criadoPor: string;
@@ -77,7 +77,7 @@ export function aoRegistrar(c: Datas, data: string, cada = c.cada, un = c.un): D
 export function recalcular(c: Datas, regs: Pick<Registro, 'data' | 'revisao'>[]): Datas {
   const max = (l: { data: string }[]) => l.reduce((m, r) => (r.data > m ? r.data : m), '');
   const base = max(regs);
-  if (!base) return { ...c };
+  if (!base) return { ...c, ultima: '', base: '', proxima: '' };
   return { ...c, ultima: max(regs.filter(r => !r.revisao)) || c.ultima, base, proxima: somaPeriodo(base, c.cada, c.un) };
 }
 
@@ -135,10 +135,10 @@ export type LinhaDia =
   | { k: 'cuidado'; id: string; d: string; h: string; c: Cuidado }
   | { k: 'compromisso'; id: string; d: string; h: string; a: Compromisso }
   | { k: 'registro'; id: string; d: string; h: string; c: Cuidado; regs: Registro[] };
-export interface ListaDoDia { atrasado: LinhaDia[]; hoje: LinhaDia[]; feitos: LinhaDia[]; proximos: LinhaDia[] }
+export interface ListaDoDia { atrasado: LinhaDia[]; hoje: LinhaDia[]; semData: LinhaDia[]; feitos: LinhaDia[]; proximos: LinhaDia[] }
 
 /**
- * Junta tarefas, cuidados e compromissos: atrasado, hoje, feitos hoje e próximos 7 dias.
+ * Junta tarefas, cuidados e compromissos: atrasado, hoje, sem data (todo dia, até fazer), feitos hoje e próximos 7 dias.
  * Compromisso que passou não vira "atrasado": ele fica em Agenda → Passados, como sempre foi.
  */
 export function montarDia(x: { tarefas: Tarefa[]; cuidados: Cuidado[]; registros: Registro[]; compromissos: Compromisso[] }, hoje: string): ListaDoDia {
@@ -154,5 +154,9 @@ export function montarDia(x: { tarefas: Tarefa[]; cuidados: Cuidado[]; registros
     ...x.compromissos.filter(a => a.status === 'feito' && a.data === hoje).map<LinhaDia>(a => ({ k: 'compromisso', id: 'a' + a.id, d: hoje, h: a.hora, a })),
     ...x.cuidados.flatMap<LinhaDia>(c => { const regs = x.registros.filter(r => r.cuidado === c.id && r.vis === c.vis && r.data === hoje); return regs.length ? [{ k: 'registro', id: 'r' + c.id, d: hoje, h: '', c, regs }] : []; })
   ].sort(ord);
-  return { atrasado: abertos.filter(l => l.d < hoje), hoje: abertos.filter(l => l.d === hoje), feitos, proximos: abertos.filter(l => l.d > hoje && l.d <= fim) };
+  const criado = (l: LinhaDia) => (l.k === 'tarefa' ? l.t.criadoEm : l.k === 'cuidado' ? l.c.criadoEm : '') ?? '';
+  return {
+    atrasado: abertos.filter(l => l.d && l.d < hoje), semData: abertos.filter(l => !l.d).sort((a, b) => criado(a).localeCompare(criado(b))),
+    hoje: abertos.filter(l => l.d === hoje), feitos, proximos: abertos.filter(l => l.d > hoje && l.d <= fim)
+  };
 }

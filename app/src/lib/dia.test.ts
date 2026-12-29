@@ -38,7 +38,7 @@ describe('cuidado', () => {
   it('excluir um registro volta ao anterior', () => {
     expect(recalcular({ ...c, ultima: '2026-12-29', base: '2026-12-29' }, [r('a', '2026-12-12'), r('b', '2026-11-27')])).toMatchObject({ ultima: '2026-12-12', proxima: '2026-12-27' });
     expect(recalcular(c, [r('a', '2026-12-12'), r('b', '2026-12-20', true)])).toMatchObject({ ultima: '2026-12-12', base: '2026-12-20', proxima: '2027-01-04' });
-    expect(recalcular(c, [])).toEqual(c);
+    expect(recalcular(c, [])).toMatchObject({ cada: 15, ultima: '', base: '', proxima: '' });
   });
 });
 
@@ -87,6 +87,11 @@ describe('montarDia', () => {
     expect(ids(l.hoje)).toEqual(['tcedo', 'ahoje', 'tdia']);
     expect(ids(l.feitos).sort()).toEqual(['afez', 'rc', 'tok']);
     expect(ids(l.proximos)).toEqual(['tsete']);
+  });
+  it('sem data: todo dia até fazer, nunca atrasado, na ordem em que foi criado', () => {
+    const x = { tarefas: [t('tomada', '', { criadoEm: '2026-12-02' }), t('porta', '', { criadoEm: '2026-12-01' })], cuidados: [{ ...cui, ultima: '', base: '', proxima: '', criadoEm: '2026-12-03' }], registros: [], compromissos: [] };
+    for (const d of [H, '2027-03-10']) { const l = montarDia(x, d); expect(ids(l.semData)).toEqual(['tporta', 'ttomada', 'cc']); expect([l.atrasado, l.hoje, l.proximos]).toEqual([[], [], []]); }
+    expect(aoRegistrar(x.cuidados[0], H)).toMatchObject({ ultima: H, proxima: '2027-01-13' });
   });
   it('registro de um cuidado particular não se mistura com o da casa', () =>
     expect(montarDia({ tarefas: [], cuidados: [{ ...cui, proxima: '2027-02-01' }], registros: [{ ...r('x', H), vis: 'eu' }], compromissos: [] }, H).feitos).toEqual([]));
