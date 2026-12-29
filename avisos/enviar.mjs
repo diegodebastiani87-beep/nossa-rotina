@@ -5,6 +5,7 @@
 //  - 30 min antes de cada compromisso com horário: lembrete para quem acompanha
 //  - compromisso "Só eu" (pessoas/{uid}/compromissos): resumo e lembrete só para quem criou
 //  - Google Agenda: envia compromissos, tarefas e rotina (google.mjs); lembrete garantido no Google não é repetido aqui
+//  - ESCUTAR=<segundos>: das 6h às 23h, fica de prontidão até completar esse tempo e envia ao Google assim que algo muda (escutar.mjs)
 // Cada envio fica registrado em casas/{casa}/envios (resumos) ou no próprio compromisso (lembrete), para não repetir.
 // Uso: CONTA_SERVICO='<json>' node enviar.mjs            (normal)
 //      ... node enviar.mjs --teste                         (manda um aviso de teste para todos os aparelhos)
@@ -14,11 +15,14 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getAuth } from 'firebase-admin/auth';
 import { sincronizar } from './google.mjs';
+import { escutar } from './escutar.mjs';
 
 const CASA = 'diego-eliane-2025-x7k9';
 const SITE = 'https://diegodebastiani87-beep.github.io/nossa-rotina/v2/';
 const FUSO = 'America/Sao_Paulo';
 const HORA_RESUMO = '08:00', LIMITE_RESUMO = '12:00'; // se o robô atrasar, ainda manda até o meio-dia
+
+const ESCUTAR = Number(process.env.ESCUTAR) || 0, INICIO = Date.now();
 
 const args = process.argv.slice(2);
 const TESTE = args.includes('--teste');
@@ -94,11 +98,22 @@ if (TESTE) {
 }
 
 // Google Agenda (precisa de GOOGLE_ID, que é público, e do segredo GOOGLE_SEGREDO); se falhar, os avisos abaixo seguem normalmente
-let avisadoNoGoogle = () => false;
-if (process.env.GOOGLE_ID && process.env.GOOGLE_SEGREDO && !SIMULAR) try {
-  avisadoNoGoogle = await sincronizar({ casa, cliente: { id: process.env.GOOGLE_ID.trim(), segredo: process.env.GOOGLE_SEGREDO.trim() }, membros: (await casa.get()).data()?.membros ?? {},
-    emailDaConta: async uid => (await getAuth().getUser(uid)).email ?? '', hoje: agora.dia, agora: agora.ms, site: SITE });
-} catch (e) { console.log(`Google Agenda: ${e.message}`); }
+let avisadoNoGoogle = () => false, prontidao = null;
+async function aoGoogle() {
+  const n = agoraLocal();
+  try {
+    return await sincronizar({ casa, cliente: { id: process.env.GOOGLE_ID.trim(), segredo: process.env.GOOGLE_SEGREDO.trim() }, membros: (await casa.get()).data()?.membros ?? {},
+      emailDaConta: async uid => (await getAuth().getUser(uid)).email ?? '', hoje: n.dia, agora: n.ms, site: SITE });
+  } catch (e) { console.log(`Google Agenda: ${e.message}`); return () => false; }
+}
+if (process.env.GOOGLE_ID && process.env.GOOGLE_SEGREDO && !SIMULAR) {
+  if (ESCUTAR && agora.hora >= '06:00' && agora.hora < '23:00') try {
+    const emails = Object.keys((await casa.get()).data()?.membros ?? {});
+    const uids = (await Promise.all(emails.map(e => getAuth().getUserByEmail(e).then(u => u.uid, () => '')))).filter(Boolean);
+    prontidao = escutar({ casa, uids, hoje: agora.dia });
+  } catch (e) { console.log(`Prontidão: ${e.message}`); }
+  avisadoNoGoogle = await aoGoogle();
+}
 
 const fimSemana = somaDias(agora.dia, 7);
 const ler = async (col, so) => (await col.where('data', '>=', agora.dia).where('data', '<=', fimSemana).get())
@@ -160,3 +175,7 @@ for (const c of comps) {
   if (!SIMULAR) await c.ref.update({ lembrete: alvo });
 }
 console.log('Pronto.');
+
+// 3) de prontidão até a próxima execução
+if (prontidao) await prontidao.atender(INICIO + ESCUTAR * 1000, aoGoogle);
+process.exit(0);
