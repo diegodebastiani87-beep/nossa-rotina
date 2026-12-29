@@ -1,4 +1,5 @@
 import { ehCredito, ehParcelado, ehReembolso, type FormaPagamento, type Gasto, type Pessoa } from '../types';
+import { semAcento } from './dia';
 import { diaDe, mesDe, ymIdx } from './datas';
 
 export type ModoMes = 'compra' | 'fatura';
@@ -10,20 +11,21 @@ export interface Item extends Gasto { v: number; colapsado?: boolean; numParcela
  * Lançamentos de um mês.
  * - "compra": pela data da compra; uma compra parcelada aparece uma vez, pelo total (como colapsarParcelas do app original).
  * - "fatura": pelo mês da fatura; cada parcela no seu mês. Para quem não é crédito, vale o mês da data.
+ * mes null: todos os meses (busca por texto).
  * ateDia: só compras até esse dia do mês (comparação justa com o mês em andamento).
  */
-export function itensDoMes(gastos: Gasto[], mes: number, modo: ModoMes, ateDia?: number | null): Item[] {
+export function itensDoMes(gastos: Gasto[], mes: number | null, modo: ModoMes, ateDia?: number | null): Item[] {
   const out: Item[] = [];
   if (modo === 'fatura') {
     for (const g of gastos) {
       const m = ehCredito(g) ? ymIdx(g.mesFatura || g.data.slice(0, 7)) : mesDe(g.data);
-      if (m === mes) out.push({ ...g, v: ehReembolso(g) ? -g.valor : g.valor });
+      if (mes === null || m === mes) out.push({ ...g, v: ehReembolso(g) ? -g.valor : g.valor });
     }
     return out;
   }
   const grupos = new Map<string, Gasto[]>();
   for (const g of gastos) {
-    if (mesDe(g.data) !== mes) continue;
+    if (mes !== null && mesDe(g.data) !== mes) continue;
     if (ateDia && diaDe(g.data) > ateDia) continue;
     if (ehParcelado(g)) { const l = grupos.get(g.grupoId!) ?? []; l.push(g); grupos.set(g.grupoId!, l); }
     else out.push({ ...g, v: ehReembolso(g) ? -g.valor : g.valor });
@@ -43,6 +45,12 @@ export interface Filtros { categoria?: string; pessoa?: Pessoa | ''; pagamento?:
 export const aplicarFiltros = (xs: Item[], f: Filtros) => xs.filter(x =>
   (!f.categoria || x.categoria === f.categoria) && (!f.pessoa || x.usuario === f.pessoa) &&
   (!f.pagamento || x.formaPagamento === f.pagamento) && (!f.cartao || x.cartao === f.cartao));
+
+/** Busca sem ligar para acento ou maiúscula; com mais de uma palavra, todas precisam aparecer. */
+export function buscarTexto(xs: Item[], texto: string, extra: (x: Item) => string = () => ''): Item[] {
+  const ps = semAcento(texto).split(/\s+/).filter(Boolean);
+  return xs.filter(x => { const t = semAcento([x.descricao, x.categoria, x.subcategoria, x.observacao, x.formaPagamento, x.cartao, extra(x)].filter(Boolean).join(' ')); return ps.every(p => t.includes(p)); });
+}
 
 export interface Grupo { chave: string; categoria: string; d: number; e: number; t: number }
 export function agrupar(xs: Item[], nivel: 'cat' | 'sub'): Grupo[] {

@@ -3,6 +3,7 @@
 //  - outros dias, a partir das 08:00: resumo do dia para os dois
 //  - sem nada marcado (no dia ou, na segunda, na semana), não manda resumo
 //  - 30 min antes de cada compromisso com horário: lembrete para quem acompanha
+//  - compromisso "Só eu" (pessoas/{uid}/compromissos): resumo e lembrete só para quem criou
 // Cada envio fica registrado em casas/{casa}/envios (resumos) ou no próprio compromisso (lembrete), para não repetir.
 // Uso: CONTA_SERVICO='<json>' node enviar.mjs            (normal)
 //      ... node enviar.mjs --teste                         (manda um aviso de teste para todos os aparelhos)
@@ -33,7 +34,7 @@ const diaSemana = iso => new Date(iso + 'T12:00:00Z').getUTCDay(); // 0 = doming
 const msDe = (dia, hora) => Date.parse(`${dia}T${hora}:00-03:00`); // Brasília sem horário de verão
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ddmm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const linha = c => `${c.hora || 'dia todo'} · ${c.titulo} (${c.interessado}${c.acompanha === 'Ambos' ? ', os dois' : ', ' + c.acompanha})`;
+const linha = c => `${c.hora || 'dia todo'} · ${c.titulo} (${c.interessado}${c.so ? ', só você' : c.acompanha === 'Ambos' ? ', os dois' : ', ' + c.acompanha})`;
 const ordenar = (a, b) => (a.data + (a.hora || '00:00')).localeCompare(b.data + (b.hora || '00:00'));
 
 // ---------- Firebase ----------
@@ -90,33 +91,46 @@ if (TESTE) {
 }
 
 const fimSemana = somaDias(agora.dia, 7);
-const comps = (await casa.collection('compromissos').where('data', '>=', agora.dia).where('data', '<=', fimSemana).get())
-  .docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.status === 'ativo').sort(ordenar);
+const ler = async (col, so) => (await col.where('data', '>=', agora.dia).where('data', '<=', fimSemana).get())
+  .docs.map(d => ({ ...d.data(), id: d.id, ref: d.ref, ...(so ? { so: d.data().criadoPor || 'ninguém' } : {}) })).filter(c => c.status === 'ativo');
+const pessoas = await casa.collection('pessoas').listDocuments();
+const comps = (await Promise.all([ler(casa.collection('compromissos'), false), ...pessoas.map(p => ler(p.collection('compromissos'), true))])).flat().sort(ordenar);
+/** O que esta pessoa pode ver: os da casa e os particulares dela. */
+const visiveis = pessoa => comps.filter(c => !c.so || c.so === pessoa);
+
+/** Texto do resumo com os compromissos dados; null se não há nada marcado. */
+function resumo(lista, segunda, chave) {
+  const hoje = lista.filter(c => c.data === agora.dia);
+  let msg = null;
+  if (segunda) {
+    const semana = lista.filter(c => c.data <= somaDias(agora.dia, 6));
+    const linhas = semana.slice(0, 6).map(c => (c.data === agora.dia ? '★ hoje ' : `${DIAS[diaSemana(c.data)]} ${ddmm(c.data)} `) + linha(c));
+    if (semana.length) msg = {
+      titulo: `Bom dia! Semana com ${semana.length} compromisso${semana.length > 1 ? 's' : ''}`,
+      corpo: linhas.join('\n') + (semana.length > 6 ? `\n+ ${semana.length - 6}` : '') + (hoje.length ? '' : '\nHoje está livre.'),
+      rota: `#agenda?resumo=semana&d=${agora.dia}`, tag: chave
+    };
+  } else {
+    if (hoje.length) msg = {
+      titulo: `Bom dia! Hoje: ${hoje.length} compromisso${hoje.length > 1 ? 's' : ''}`,
+      corpo: hoje.slice(0, 5).map(linha).join('\n'),
+      rota: `#agenda?resumo=dia&d=${agora.dia}`, tag: chave
+    };
+  }
+  return msg;
+}
 
 // 1) resumo (semana na segunda, dia nos outros dias)
 if (agora.hora >= HORA_RESUMO && agora.hora < LIMITE_RESUMO) {
   const segunda = diaSemana(agora.dia) === 1;
   const chave = (segunda ? 'semana-' : 'dia-') + agora.dia;
   if (await marcar(chave)) {
-    const hoje = comps.filter(c => c.data === agora.dia);
-    let msg;
-    if (segunda) {
-      const semana = comps.filter(c => c.data <= somaDias(agora.dia, 6));
-      const linhas = semana.slice(0, 6).map(c => (c.data === agora.dia ? '★ hoje ' : `${DIAS[diaSemana(c.data)]} ${ddmm(c.data)} `) + linha(c));
-      if (semana.length) msg = {
-        titulo: `Bom dia! Semana com ${semana.length} compromisso${semana.length > 1 ? 's' : ''}`,
-        corpo: linhas.join('\n') + (semana.length > 6 ? `\n+ ${semana.length - 6}` : '') + (hoje.length ? '' : '\nHoje está livre.'),
-        rota: `#agenda?resumo=semana&d=${agora.dia}`, tag: chave
-      };
-    } else {
-      if (hoje.length) msg = {
-        titulo: `Bom dia! Hoje: ${hoje.length} compromisso${hoje.length > 1 ? 's' : ''}`,
-        corpo: hoje.slice(0, 5).map(linha).join('\n'),
-        rota: `#agenda?resumo=dia&d=${agora.dia}`, tag: chave
-      };
-    }
-    console.log(`Resumo ${chave}:${msg ? '' : ' nada marcado, não envia'}`);
-    if (msg) await enviar(await aparelhos(), msg);
+    const todos = await aparelhos();
+    const msgs = [...new Set(todos.map(a => a.pessoa))].map(p => ({ p, msg: resumo(visiveis(p), segunda, chave) }));
+    // sem nada particular, é o mesmo texto para os dois: um envio só
+    const iguais = new Set(msgs.map(m => JSON.stringify(m.msg))).size <= 1;
+    console.log(`Resumo ${chave}:${msgs.some(m => m.msg) ? '' : ' nada marcado, não envia'}`);
+    for (const { p, msg } of iguais ? msgs.slice(0, 1) : msgs) if (msg) await enviar(iguais ? todos : todos.filter(a => a.pessoa === p), msg);
   }
 }
 
@@ -126,13 +140,13 @@ for (const c of comps) {
   const falta = (msDe(c.data, c.hora) - agora.ms) / 60000;
   const alvo = `${c.data} ${c.hora}`;
   if (falta <= 0 || falta > 35 || c.lembrete === alvo) continue;
-  console.log(`Lembrete: ${c.titulo} (${alvo}, faltam ${Math.round(falta)} min)`);
-  const lista = await aparelhos(a => c.acompanha === 'Ambos' || a.pessoa === c.acompanha);
+  console.log(`Lembrete (${alvo}, faltam ${Math.round(falta)} min)`);
+  const lista = await aparelhos(a => (c.so ? a.pessoa === c.so : c.acompanha === 'Ambos' || a.pessoa === c.acompanha));
   await enviar(lista, {
     titulo: `Em ${Math.max(1, Math.round(falta))} min: ${c.titulo}`,
-    corpo: `${c.hora} · para ${c.interessado}${c.local ? ' · ' + c.local : ''}${c.acompanha === 'Ambos' ? ' · os dois' : ''}`,
+    corpo: `${c.hora} · para ${c.interessado}${c.local ? ' · ' + c.local : ''}${!c.so && c.acompanha === 'Ambos' ? ' · os dois' : ''}`,
     rota: `#agenda?ver=${c.id}`, tag: 'lembrete-' + c.id, ttl: 3600
   });
-  if (!SIMULAR) await casa.collection('compromissos').doc(c.id).update({ lembrete: alvo });
+  if (!SIMULAR) await c.ref.update({ lembrete: alvo });
 }
 console.log('Pronto.');

@@ -85,7 +85,6 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     return m;
   }, [estabelecimentos]);
   const sugestoes = useMemo(() => buscarSugestoes(estabelecimentos, desc), [estabelecimentos, desc]);
-  const atalhos = useMemo(() => [...estabelecimentos.values()].filter(e => e.categoria && e.count >= 2).sort((a, b) => b.count - a.count).slice(0, 6), [estabelecimentos]);
   // o local parece ser de um cuidado (ex.: barbearia → corte de cabelo): oferece registrar junto
   const dataLanc = cred ? dataCompra : dataSimples;
   const achado = !cuidado && !reemb && !andamento && desc.trim() && dataLanc <= hojeISO() ? acharCuidado(dia.cuidados, desc) : undefined;
@@ -233,7 +232,6 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
               </button>))}</div>
           )}
         </div>
-        {!desc && atalhos.length > 0 && <div className="atalhos">{atalhos.map(a => <button key={a.nome} type="button" onClick={() => aplicar(a)}>{a.nome}</button>)}</div>}
         <div className="row2 st" style={{ marginTop: 12 }}>
           <div><label className="l" htmlFor="cat">Categoria</label><select className="inp" id="cat" value={categoria} onChange={e => { catManual.current = true; setCategoria(e.target.value); setSub(''); }}>{categorias.map(x => <option key={x.nome}>{x.nome}</option>)}</select></div>
           <div><label className="l" htmlFor="sub">Subcategoria</label><select className="inp" id="sub" value={sub} onChange={e => setSub(e.target.value)}><option value="">—</option>{subs.map(s => <option key={s}>{s}</option>)}</select></div>

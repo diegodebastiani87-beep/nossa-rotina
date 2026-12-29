@@ -449,8 +449,6 @@ html { background: var(--bg); }
 .sugestoes b { font-weight: 700; }
 .sugestoes small { display: block; color: var(--text-3); font-size: .76em; }
 .sugestoes em { font-style: normal; color: var(--text-muted); font-size: .78em; font-weight: 700; align-self: center; }
-.atalhos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-.atalhos button { border: 1px dashed var(--border-strong); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: .78em; font-weight: 700; color: var(--text-2); }
 .aviso { border-radius: 14px; padding: 12px 14px; font-size: .86em; line-height: 1.5; }
 .aviso.warn { background: var(--warning-soft); color: var(--text); }
 .aviso.dan { background: var(--danger-soft); color: var(--text); }

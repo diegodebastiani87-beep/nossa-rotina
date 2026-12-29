@@ -1,6 +1,8 @@
 // Regras da agenda de compromissos (sem React, para testar e para o robô de avisos seguir a mesma lógica).
 import mensagens from '../data/bom-dia.json';
 
+import type { Visibilidade } from './dia';
+
 export type Acompanha = 'Diego' | 'Eliane' | 'Ambos';
 export type StatusComp = 'ativo' | 'feito' | 'cancelado';
 
@@ -28,6 +30,7 @@ export interface Compromisso {
   criadoEm: string;    // ISO
   atualizadoEm?: string;
   historico?: Remarcacao[];
+  vis?: Visibilidade;  // vem do lugar onde está guardado, não é gravado ('eu' = só quem criou vê e recebe avisos)
   lembrete?: string;   // "data hora" para a qual o lembrete de 30 min já foi enviado (robô)
 }
 

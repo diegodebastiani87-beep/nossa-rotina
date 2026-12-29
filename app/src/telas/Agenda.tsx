@@ -11,9 +11,10 @@ import {
   agruparPorDia, fmtQuando, inicioSemana, isoDia, juntarNomes, mensagemDoDia, paraQuem, quando, rotuloDia, selo, somaDias, tipoRemarcacao,
   type Acompanha, type Compromisso
 } from '../lib/agenda';
-import type { Tarefa } from '../lib/dia';
+import type { Tarefa, Visibilidade } from '../lib/dia';
 import { Seg, Sheet, useToast } from '../ui/base';
 import { Icone, Rot } from '../ui/icones';
+import { QuemVe, SoEu } from './QuemVe';
 
 /** O que abrir ao chegar pela notificação: resumo da semana/dia ou um compromisso. */
 export type AbrirAgenda = { resumo: 'semana' | 'dia'; data: string } | { ver: string } | null;
@@ -42,7 +43,7 @@ function Item({ c, onClick, destaque }: { c: Compromisso; onClick: () => void; d
         <span className="ag-t">{c.titulo}{c.status === 'feito' && <span className="tag ok">feito</span>}{c.status === 'cancelado' && <span className="tag">cancelado</span>} <Selo c={c} /></span>
         <span className="ag-s">
           <span className="ag-para"><Icone nome="pessoa" tam={13} /> {c.interessado}</span>
-          <Acompanhante a={c.acompanha} />
+          {c.vis === 'eu' ? <SoEu vis="eu" /> : <Acompanhante a={c.acompanha} />}
           {c.local && <span className="ag-loc">{c.local}</span>}
         </span>
       </span>
@@ -56,7 +57,7 @@ function ItemTarefa({ t, onClick }: { t: Tarefa; onClick: () => void }) {
       <span className="ag-hora num">{t.hora || <small>dia todo</small>}</span>
       <span className="ag-meio">
         <span className="ag-t">{t.titulo}{t.feito && <span className="tag ok">feito</span>}</span>
-        <span className="ag-s"><span className="ag-para"><Icone nome="check" tam={13} /> Tarefa</span>{t.vis === 'eu' && <span className="tag md-eu"><Icone nome="pessoa" tam={11} traco={2.4} /> Só eu</span>}</span>
+        <span className="ag-s"><span className="ag-para"><Icone nome="check" tam={13} /> Tarefa</span><SoEu vis={t.vis} /></span>
       </span>
     </button>
   );
@@ -126,6 +127,7 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
 // ===== novo / editar =====
 function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
   const { familia } = useAgenda();
+  const { uid } = useDia();
   const { quem } = usePrefs();
   const { hoje } = useCasa();
   const toast = useToast();
@@ -139,14 +141,17 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
   const [hora, setHora] = useState(c?.hora || '09:00');
   const [local, setLocal] = useState(c?.local ?? '');
   const [obs, setObs] = useState(c?.obs ?? '');
+  const [vis, setVis] = useState<Visibilidade>(c?.vis ?? 'casa');
+  const [extras, setExtras] = useState<string[]>(() => (c ? paraQuem(c).filter(p => !familia.includes(p)) : []));
+  const nomes = [...familia, ...extras.filter(p => !familia.includes(p))];
   const [salvando, setSalvando] = useState(false);
 
   const addPessoa = () => {
     const n = novaPessoa.trim();
     if (!n) return;
-    const existe = familia.find(f => f.toLowerCase() === n.toLowerCase());
-    if (!existe) void salvarFamilia([...familia, n]);
+    const existe = nomes.find(f => f.toLowerCase() === n.toLowerCase());
     const nome = existe ?? n;
+    if (!existe) setExtras(l => [...l, n]); // entra na lista da família ao salvar, se o compromisso for da casa
     setPessoas(l => (l.includes(nome) ? l : [...l, nome])); setNovaPessoa('');
   };
 
@@ -154,21 +159,21 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
     if (!titulo.trim()) return toast('Diga o que é o compromisso.');
     const extra = novaPessoa.trim();
     if (extra) addPessoa();
-    const lista = extra && !pessoas.some(p => p.toLowerCase() === extra.toLowerCase()) ? [...pessoas, familia.find(f => f.toLowerCase() === extra.toLowerCase()) ?? extra] : pessoas;
+    const lista = extra && !pessoas.some(p => p.toLowerCase() === extra.toLowerCase()) ? [...pessoas, nomes.find(f => f.toLowerCase() === extra.toLowerCase()) ?? extra] : pessoas;
     if (!lista.length) return toast('Escolha para quem é.');
     // na ordem da lista da família
     const ordem = (p: string) => { const i = familia.indexOf(p); return i < 0 ? 99 : i; };
     const para = [...lista].sort((a, b) => ordem(a) - ordem(b));
     if (!data) return toast('Escolha a data.');
-    const d: DadosComp = { titulo: titulo.trim(), data, hora: diaTodo ? '' : hora, interessado: juntarNomes(para), interessados: para, acompanha, local: local.trim(), obs: obs.trim() };
+    const d: DadosComp = { titulo: titulo.trim(), data, hora: diaTodo ? '' : hora, interessado: juntarNomes(para), interessados: para, acompanha: vis === 'eu' ? quem : acompanha, vis, local: local.trim(), obs: obs.trim() };
     setSalvando(true);
     try {
+      const novos = para.filter(p => !familia.includes(p));
+      if (vis === 'casa' && novos.length) void salvarFamilia([...familia, ...novos]);
       if (c) {
-        // mudou a data/hora na edição: registra como remarcação para não perder o histórico
-        if (quando(c) !== quando(d)) await remarcarCompromisso(c, d.data, d.hora, '', quem);
-        await editarCompromisso(c.id, d);
+        await editarCompromisso(uid, c, d, quem);
         toast('Compromisso atualizado');
-      } else { await criarCompromisso(d, quem); toast('Compromisso marcado. ' + (quem === 'Diego' ? 'Eliane' : 'Diego') + ' já vê.'); }
+      } else { await criarCompromisso(uid, d, quem); toast('Compromisso marcado. ' + (vis === 'eu' ? 'Só você vê.' : (quem === 'Diego' ? 'Eliane' : 'Diego') + ' já vê.')); }
       fechar();
     } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
     finally { setSalvando(false); }
@@ -180,12 +185,13 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
       <div className="sec"><label className="l" htmlFor="agT">O que é</label>
         <input id="agT" className="inp" placeholder="Ex.: Pediatra, reunião da escola, vacina" value={titulo} onChange={e => setTitulo(e.target.value)} autoFocus={!c} /></div>
       <div className="sec"><label className="l">Para quem é <span className="note">(pode marcar mais de um)</span></label>
-        <div className="chips">{familia.map(p => <button key={p} type="button" aria-pressed={pessoas.includes(p)} className={'chip' + (pessoas.includes(p) ? ' on' : '')} onClick={() => alternar(p)}>{pessoas.includes(p) && <Icone nome="check" tam={13} traco={3} />} {p}</button>)}</div>
+        <div className="chips">{nomes.map(p => <button key={p} type="button" aria-pressed={pessoas.includes(p)} className={'chip' + (pessoas.includes(p) ? ' on' : '')} onClick={() => alternar(p)}>{pessoas.includes(p) && <Icone nome="check" tam={13} traco={3} />} {p}</button>)}</div>
         <div className="ag-nova"><input className="inp" placeholder="Outra pessoa (ex.: vovó)" value={novaPessoa} onChange={e => setNovaPessoa(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addPessoa(); }} />
           {novaPessoa.trim() && <button type="button" className="btn sec2 sm" onClick={addPessoa}>Adicionar</button>}</div>
       </div>
-      <div className="sec"><label className="l">Quem vai acompanhar</label>
-        <Seg className="tog" valor={acompanha} onChange={setAcompanha} opcoes={[['Diego', 'Diego'], ['Eliane', 'Eliane'], ['Ambos', 'Os dois']]} /></div>
+      <div className="sec"><QuemVe vis={vis} set={setVis} criadoPor={c?.criadoPor} /></div>
+      {vis === 'casa' && <div className="sec"><label className="l">Quem vai acompanhar</label>
+        <Seg className="tog" valor={acompanha} onChange={setAcompanha} opcoes={[['Diego', 'Diego'], ['Eliane', 'Eliane'], ['Ambos', 'Os dois']]} /></div>}
       <div className="sec"><label className="l">Quando</label>
         <div className="row2">
           <input type="date" className="inp" aria-label="Data" value={data} onChange={e => setData(e.target.value)} />
@@ -210,15 +216,17 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
 function Detalhe({ c, fechar, editar, remarcar }: { c: Compromisso; fechar: () => void; editar: () => void; remarcar: () => void }) {
   const toast = useToast();
   const { hoje } = useCasa();
+  const { uid } = useDia();
   const h = c.historico ?? [];
-  const status = async (s: Compromisso['status'], msg: string) => { fechar(); await mudarStatus(c.id, s); toast(msg, () => mudarStatus(c.id, c.status)); };
+  const status = async (s: Compromisso['status'], msg: string) => { fechar(); await mudarStatus(uid, c, s); toast(msg, () => mudarStatus(uid, c, c.status)); };
   return (
     <Sheet onClose={fechar} titulo={c.titulo}>
       <h3>{c.titulo}</h3>
       <div className="note">{rotuloDia(c.data, isoDia(hoje))} · {c.hora || 'dia todo'} <Selo c={c} /></div>
       <div className="det">
         <div><div className="k">Para quem</div><div className="v">{c.interessado}</div></div>
-        <div><div className="k">Quem acompanha</div><div className="v"><Acompanhante a={c.acompanha} /></div></div>
+        {c.vis === 'eu' ? <div><div className="k">Quem vê</div><div className="v">Só eu</div></div>
+          : <div><div className="k">Quem acompanha</div><div className="v"><Acompanhante a={c.acompanha} /></div></div>}
         {c.local && <div className="full"><div className="k">Onde</div><div className="v">{c.local}</div></div>}
         {c.obs && <div className="full"><div className="k">Observação</div><div className="v">{c.obs}</div></div>}
         <div className="full"><div className="k">Marcado por</div><div className="v">{c.criadoPor} em {fmtQuando(c.criadoEm.slice(0, 10))}</div></div>
@@ -235,7 +243,7 @@ function Detalhe({ c, fechar, editar, remarcar }: { c: Compromisso; fechar: () =
         <button className="btn sec2" onClick={editar}><Rot ic="lapis">Editar</Rot></button>
         {c.status === 'ativo'
           ? <button className="btn dan" onClick={() => void status('cancelado', 'Compromisso cancelado')}><Rot ic="x">Cancelar</Rot></button>
-          : <button className="btn dan" onClick={async () => { fechar(); await excluirCompromisso(c.id); toast('Compromisso excluído', () => restaurarCompromisso(c)); }}><Rot ic="lixeira">Excluir</Rot></button>}
+          : <button className="btn dan" onClick={async () => { fechar(); await excluirCompromisso(uid, c); toast('Compromisso excluído', () => restaurarCompromisso(uid, c)); }}><Rot ic="lixeira">Excluir</Rot></button>}
       </div>
     </Sheet>
   );
@@ -245,6 +253,7 @@ function Detalhe({ c, fechar, editar, remarcar }: { c: Compromisso; fechar: () =
 function Remarcar({ c, fechar }: { c: Compromisso; fechar: () => void }) {
   const toast = useToast();
   const { quem } = usePrefs();
+  const { uid } = useDia();
   const [data, setData] = useState(c.data);
   const [hora, setHora] = useState(c.hora);
   const [motivo, setMotivo] = useState('');
@@ -253,7 +262,7 @@ function Remarcar({ c, fechar }: { c: Compromisso; fechar: () => void }) {
   const salvar = async () => {
     if (!mudou) return toast('Escolha a nova data ou horário.');
     fechar();
-    try { const r = await remarcarCompromisso(c, data, hora, motivo, quem); toast(r.tipo === 'adiantado' ? 'Compromisso adiantado' : 'Compromisso remarcado'); }
+    try { const r = await remarcarCompromisso(uid, c, data, hora, motivo, quem); toast(r.tipo === 'adiantado' ? 'Compromisso adiantado' : 'Compromisso remarcado'); }
     catch (e) { toast('Não foi possível remarcar: ' + (e as Error).message); }
   };
   return (

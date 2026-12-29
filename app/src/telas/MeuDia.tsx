@@ -14,6 +14,7 @@ import {
 } from '../lib/dia';
 import { Seg, Sheet, useToast } from '../ui/base';
 import { Icone, IconeCategoria, Rot } from '../ui/icones';
+import { QuemVe, SoEu } from './QuemVe';
 import { Agenda, type AbrirAgenda } from './Agenda';
 import type { CuidadoLancar } from './Lancar';
 import { corDa } from './LancRow';
@@ -22,7 +23,6 @@ export type AbaDia = 'hoje' | 'agenda' | 'cuidados';
 type Aberto = { k: 'tarefa'; id?: string; semData?: boolean } | { k: 'cuidado'; id?: string } | { k: 'fiz'; id: string; revisar: boolean } | { k: 'historico'; id: string } | null;
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
-const SoEu = ({ vis }: { vis: Visibilidade }) => (vis === 'eu' ? <span className="tag md-eu"><Icone nome="pessoa" tam={11} traco={2.4} /> Só eu</span> : null);
 /** Avisa se a gravação falhar, sem perder a mensagem do banco. */
 function useTentar() {
   const toast = useToast();
@@ -119,13 +119,13 @@ function Linha({ l, abrir }: { l: LinhaDia; abrir: (a: Aberto) => void }) {
   }
   if (l.k === 'compromisso') {
     const a = l.a, feito = a.status === 'feito';
-    const marcar = () => void tentar(async () => { await mudarStatus(a.id, feito ? 'ativo' : 'feito'); toast(feito ? 'Compromisso reativado' : 'Marcado como feito', () => mudarStatus(a.id, a.status)); });
+    const marcar = () => void tentar(async () => { await mudarStatus(uid, a, feito ? 'ativo' : 'feito'); toast(feito ? 'Compromisso reativado' : 'Marcado como feito', () => mudarStatus(uid, a, a.status)); });
     return (
       <div className={'md-item' + (feito ? ' feito' : '')}>
         <Check feito={feito} rotulo={`${feito ? 'Desmarcar' : 'Marcar como feito'}: ${a.titulo}`} onClick={marcar} />
         <button type="button" className="md-tx" onClick={() => { location.hash = 'agenda?ver=' + a.id; }}>
           <span className="ag-t">{a.titulo}</span>
-          <span className="ag-s">{feito ? <span className="tag ok">feito</span> : <Selo />}<span className="ag-para"><Icone nome="calendario" tam={13} /> {a.interessado}</span></span>
+          <span className="ag-s">{feito ? <span className="tag ok">feito</span> : <Selo />}<span className="ag-para"><Icone nome="calendario" tam={13} /> {a.interessado}</span><SoEu vis={a.vis} /></span>
         </button>
       </div>
     );
@@ -197,17 +197,6 @@ function Cuidados({ abrir }: { abrir: (a: Aberto) => void }) {
 }
 
 // ===== partes dos formulários =====
-function QuemVe({ vis, set, criadoPor }: { vis: Visibilidade; set: (v: Visibilidade) => void; criadoPor?: string }) {
-  const { quem } = usePrefs();
-  // o que a outra pessoa criou para a casa não some da lista dela
-  if (criadoPor && criadoPor !== quem) return <div className="note">Criado por {criadoPor}. Os dois veem.</div>;
-  return (
-    <div><label className="l">Quem vê</label>
-      <Seg className="tog" valor={vis} onChange={set} opcoes={[['casa', 'Todos da casa'], ['eu', 'Só eu']]} />
-      {vis === 'eu' && <div className="note" style={{ marginTop: 6 }}>{quem === 'Diego' ? 'Eliane' : 'Diego'} não vê nem recebe este item.</div>}
-    </div>
-  );
-}
 function Intervalo({ rotulo, cada, un, set }: { rotulo: string; cada: string; un: Unidade; set: (cada: string, un: Unidade) => void }) {
   return (
     <div className="row2">

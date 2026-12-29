@@ -425,3 +425,6 @@ button.md-tx { cursor: pointer; min-height: 40px; align-content: center; }
 .md-custo > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .md-cuidado { align-items: flex-start; }
 .md-cuidado > span { flex: 1; min-width: 0; }
+
+/* busca em Gastos */
+.busca { margin-bottom: 12px; }
