@@ -33,22 +33,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [membros, setMembros] = useState<Record<string, Pessoa> | null | undefined>(undefined);
   const [erro, setErro] = useState<string>();
+  const [recusada, setRecusada] = useState(false); // o banco não deixou esta conta ler a casa (regras fechadas)
   const [sessao, setSessao] = useState(lerSessao);
 
-  useEffect(() => onAuthStateChanged(auth, u => { setUser(u); if (!u) { setMembros(undefined); setSessao(lerSessao()); } }), []);
+  useEffect(() => onAuthStateChanged(auth, u => { setUser(u); setRecusada(false); if (!u) { setMembros(undefined); setSessao(lerSessao()); } }), []);
   useEffect(() => {
     if (!user && !(user === null && sessao)) return;
     return onSnapshot(refCasa(), s => setMembros((s.data()?.membros as Record<string, Pessoa> | undefined) ?? null),
       e => {
         // sem conta e o banco recusou a leitura (regras fechadas): aí só entrando de novo
         if (!user) { setSessao(null); return; }
-        setErro(e.message); setMembros(null);
+        if (e.code === 'permission-denied') setRecusada(true); else setErro(e.message);
+        setMembros(null);
       });
   }, [user, sessao]);
 
   // (só no computador de desenvolvimento: ver as telas sem login, para conferir o layout; não existe no app publicado)
   const devSemLogin = import.meta.env.DEV && !!sessao && localStorage.getItem('lar-em-dia:dev-sem-login') === '1';
-  const estado: Estado = devSemLogin ? { fase: 'dentro', user: user ?? (sessao as unknown as User), pessoa: sessao!.pessoa } : decidirEstado(user, membros, sessao);
+  const estado: Estado = devSemLogin ? { fase: 'dentro', user: user ?? (sessao as unknown as User), pessoa: sessao!.pessoa } : user && recusada ? { fase: 'negado', user } : decidirEstado(user, membros, sessao);
 
   const dentro = estado.fase === 'dentro' && user ? { uid: user.uid, email: user.email ?? '', photoURL: user.photoURL, displayName: user.displayName, pessoa: estado.pessoa } : null;
   const chaveSessao = dentro ? JSON.stringify(dentro) : estado.fase === 'fora' ? 'fora' : '';

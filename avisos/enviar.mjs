@@ -1,12 +1,12 @@
 // Robô dos avisos da agenda do Lar em Dia. Roda no GitHub Actions a cada 5 minutos (.github/workflows/avisos-agenda.yml).
 //  - segunda, a partir das 08:00: resumo da semana (com os de hoje em destaque) para os dois
-//  - outros dias, a partir das 08:00: resumo do dia + bom dia para os dois (mesmo sem compromissos)
+//  - outros dias, a partir das 08:00: resumo do dia para os dois
+//  - sem nada marcado (no dia ou, na segunda, na semana), não manda resumo
 //  - 30 min antes de cada compromisso com horário: lembrete para quem acompanha
 // Cada envio fica registrado em casas/{casa}/envios (resumos) ou no próprio compromisso (lembrete), para não repetir.
 // Uso: CONTA_SERVICO='<json>' node enviar.mjs            (normal)
 //      ... node enviar.mjs --teste                         (manda um aviso de teste para todos os aparelhos)
 //      ... node enviar.mjs --simular "2026-12-07 08:01"    (mostra o que mandaria nesse horário, sem enviar)
-import { readFileSync } from 'node:fs';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -15,7 +15,6 @@ const CASA = 'diego-eliane-2025-x7k9';
 const SITE = 'https://diegodebastiani87-beep.github.io/nossa-rotina/v2/';
 const FUSO = 'America/Sao_Paulo';
 const HORA_RESUMO = '08:00', LIMITE_RESUMO = '12:00'; // se o robô atrasar, ainda manda até o meio-dia
-const MENSAGENS = JSON.parse(readFileSync(new URL('../app/src/data/bom-dia.json', import.meta.url), 'utf8'));
 
 const args = process.argv.slice(2);
 const TESTE = args.includes('--teste');
@@ -34,11 +33,6 @@ const diaSemana = iso => new Date(iso + 'T12:00:00Z').getUTCDay(); // 0 = doming
 const msDe = (dia, hora) => Date.parse(`${dia}T${hora}:00-03:00`); // Brasília sem horário de verão
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ddmm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-function mensagemDoDia(iso) {
-  const d = new Date(iso + 'T12:00:00Z');
-  const diaDoAno = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5);
-  return MENSAGENS[(diaDoAno + d.getUTCFullYear()) % MENSAGENS.length];
-}
 const linha = c => `${c.hora || 'dia todo'} · ${c.titulo} (${c.interessado}${c.acompanha === 'Ambos' ? ', os dois' : ', ' + c.acompanha})`;
 const ordenar = (a, b) => (a.data + (a.hora || '00:00')).localeCompare(b.data + (b.hora || '00:00'));
 
@@ -109,20 +103,20 @@ if (agora.hora >= HORA_RESUMO && agora.hora < LIMITE_RESUMO) {
     if (segunda) {
       const semana = comps.filter(c => c.data <= somaDias(agora.dia, 6));
       const linhas = semana.slice(0, 6).map(c => (c.data === agora.dia ? '★ hoje ' : `${DIAS[diaSemana(c.data)]} ${ddmm(c.data)} `) + linha(c));
-      msg = {
-        titulo: semana.length ? `Bom dia! Semana com ${semana.length} compromisso${semana.length > 1 ? 's' : ''}` : 'Bom dia! Semana livre na agenda',
-        corpo: semana.length ? linhas.join('\n') + (semana.length > 6 ? `\n+ ${semana.length - 6}` : '') + (hoje.length ? '' : '\nHoje está livre.') : mensagemDoDia(agora.dia),
+      if (semana.length) msg = {
+        titulo: `Bom dia! Semana com ${semana.length} compromisso${semana.length > 1 ? 's' : ''}`,
+        corpo: linhas.join('\n') + (semana.length > 6 ? `\n+ ${semana.length - 6}` : '') + (hoje.length ? '' : '\nHoje está livre.'),
         rota: `#agenda?resumo=semana&d=${agora.dia}`, tag: chave
       };
     } else {
-      msg = {
-        titulo: hoje.length ? `Bom dia! Hoje: ${hoje.length} compromisso${hoje.length > 1 ? 's' : ''}` : 'Bom dia! Hoje está livre',
-        corpo: hoje.length ? hoje.slice(0, 5).map(linha).join('\n') : mensagemDoDia(agora.dia),
+      if (hoje.length) msg = {
+        titulo: `Bom dia! Hoje: ${hoje.length} compromisso${hoje.length > 1 ? 's' : ''}`,
+        corpo: hoje.slice(0, 5).map(linha).join('\n'),
         rota: `#agenda?resumo=dia&d=${agora.dia}`, tag: chave
       };
     }
-    console.log(`Resumo ${chave}:`);
-    await enviar(await aparelhos(), msg);
+    console.log(`Resumo ${chave}:${msg ? '' : ' nada marcado, não envia'}`);
+    if (msg) await enviar(await aparelhos(), msg);
   }
 }
 

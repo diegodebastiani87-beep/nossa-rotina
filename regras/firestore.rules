@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Regras de acesso do Lar em Dia. Passo a passo para publicar no Firebase: LEIA-ME.md.
+//  - só entra quem está no campo "membros" da casa, com login do Google
+//  - o que é da casa: os membros leem e gravam
+//  - o que é particular (pessoas/{uid}/...): só a própria pessoa, nem o outro membro lê
+//  - o robô de avisos usa a conta de serviço, que não passa por estas regras
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logadoGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    // nome da pessoa desta conta na lista de membros ('' se não estiver nela)
+    function pessoaDaConta(membros) {
+      return membros.get(request.auth.token.email.lower(), '');
+    }
+    function membro(casa) {
+      return logadoGoogle()
+        && pessoaDaConta(get(/databases/$(database)/documents/casas/$(casa)).data.get('membros', {})) in ['Diego', 'Eliane'];
+    }
+
+    match /casas/{casa} {
+      // "get" e não "list": ninguém consegue procurar quais casas existem
+      allow get: if logadoGoogle() && pessoaDaConta(resource.data.get('membros', {})) in ['Diego', 'Eliane'];
+      // a lista de membros não muda pelo app: só pelo painel do Firebase
+      allow update: if logadoGoogle()
+        && pessoaDaConta(resource.data.get('membros', {})) in ['Diego', 'Eliane']
+        && request.resource.data.get('membros', {}) == resource.data.get('membros', {});
+
+      // ----- da casa -----
+      match /gastos/{id}       { allow read, write: if membro(casa); }
+      match /compromissos/{id} { allow read, write: if membro(casa); }
+      match /leituras/{id}     { allow read, write: if membro(casa); }
+      match /tarefas/{id}      { allow read, write: if membro(casa); }
+      match /cuidados/{id}     { allow read, write: if membro(casa); }
+      match /registros/{id}    { allow read, write: if membro(casa); }
+
+      // aparelhos que recebem avisos: cada um só registra em seu próprio nome; quem lê é o robô
+      match /dispositivos/{id} {
+        allow create, update: if membro(casa)
+          && request.resource.data.pessoa == pessoaDaConta(get(/databases/$(database)/documents/casas/$(casa)).data.membros);
+      }
+
+      // ----- particular -----
+      match /pessoas/{uid}/{resto=**} {
+        allow read, write: if membro(casa) && request.auth.uid == uid;
+      }
+    }
+    // qualquer outro caminho fica fechado
+  }
+}
