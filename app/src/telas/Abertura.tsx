@@ -46,8 +46,8 @@ export function Abertura({ podeMostrar }: { podeMostrar: boolean }) {
   const email = estado.fase === 'dentro' ? estado.user.email ?? '' : '', semConta = estado.fase === 'dentro' && !!estado.reentrar;
   const nome = quem === 'Eliane' ? 'Eli' : quem;
   const pedidos: Pedido[] = [];
-  if (apkAntigo()) pedidos.push({
-    id: 'apk-' + APK_NECESSARIO, ic: 'baixar', botao: 'Atualizar agora', fazer: () => { location.href = LINK_APK; },
+  if (apkAntigo(quem)) pedidos.push({
+    id: 'apk-' + APK_NECESSARIO[quem], ic: 'baixar', botao: 'Atualizar agora', fazer: () => { location.href = LINK_APK; },
     titulo: quem === 'Diego' ? 'Diego, tem versão nova do app' : `${nome}, coloquei novas funções no app`,
     perde: 'as novas funções não vão funcionar neste celular', volta: 'Quando sair outra versão, o app pede de novo.',
     corpo: <p>{quem === 'Diego' ? 'Atualize' : 'Preciso que atualize'} a versão. Toque no botão, abra o arquivo que baixar e confirme em <b>Atualizar</b>. Nada do que está lançado se perde.</p>

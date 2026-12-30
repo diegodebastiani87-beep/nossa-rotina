@@ -1,8 +1,11 @@
+import type { Pessoa } from '../types';
+
 // Versão do aplicativo Android (APK). O conteúdo do app se atualiza sozinho; só mudança em android/ exige instalar de novo.
 // Para pedir a instalação na abertura do app:
-//   1. em android/, o endereço de abertura leva a versão: …/v2/?apk=N
+//   1. o aplicativo abre em …/v2/?apk=N, com o número da versão dele (Site.java)
 //   2. depois que o APK novo estiver publicado, APK_NECESSARIO passa a ser esse N. 0 = nada a pedir.
-export const APK_NECESSARIO: number = 0;
+// É por pessoa: quem testa primeiro recebe o pedido antes.
+export const APK_NECESSARIO: Record<Pessoa, number> = { Diego: 8, Eliane: 0 };
 export const LINK_APK = 'https://diegodebastiani87-beep.github.io/nossa-rotina/apk/lar-em-dia.apk';
 const APP = 'lar-em-dia:no-app', VERSAO = 'lar-em-dia:versao-apk';
 
@@ -21,6 +24,6 @@ export function lerVersaoApk() {
     }
   } catch { /* sem armazenamento */ }
 }
-export function apkAntigo() {
-  try { const v = localStorage.getItem(VERSAO); return precisaInstalar(APK_NECESSARIO, sessionStorage.getItem(APP) === '1', v === null ? null : Number(v)); } catch { return false; }
+export function apkAntigo(quem: Pessoa) {
+  try { const v = localStorage.getItem(VERSAO); return precisaInstalar(APK_NECESSARIO[quem], sessionStorage.getItem(APP) === '1', v === null ? null : Number(v)); } catch { return false; }
 }
