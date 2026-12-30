@@ -138,7 +138,7 @@ describe('aviso do banco', () => {
     expect(lerDadosBanco('#inicio?v=1')).toBeNull();
   });
   it('acha o cartão pelo banco e, no empate, pela pessoa', () => {
-    const base = { valor: 1, local: '', dica: '', final: '', debito: false, data: '' };
+    const base = { id: '', valor: 1, local: '', dica: '', final: '', debito: false, data: '' };
     expect(cartaoDoAviso(cartoes, { ...base, banco: 'inter' }, 'Diego')?.nome).toBe('Banco Inter');
     expect(cartaoDoAviso(cartoes, { ...base, banco: '', dica: 'Inter' }, 'Diego')?.nome).toBe('Banco Inter');
     expect(cartaoDoAviso(cartoes, { ...base, banco: 'mercadopago' }, 'Eliane')?.nome).toBe('Mercado Pago - Eliane');

@@ -6,6 +6,8 @@ import { ehCredito, ehReembolso } from '../types';
 import { varsCartao, Icone, IconeCategoria } from '../ui/icones';
 import { corDa, LancSwipe } from './LancRow';
 import { AgendaInicio } from './AgendaInicio';
+import { ParaLancar } from './ParaLancar';
+import type { DadosBanco } from '../lib/aviso-banco';
 
 
 function Secao({ titulo, acao, onAcao, children }: { titulo: string; acao?: string; onAcao?: () => void; children: ReactNode }) {
@@ -24,8 +26,8 @@ function acumulado(xs: Item[], mes: number, ateDia: number) {
   let s = 0; return porDia.map(v => (s += v));
 }
 
-export function Inicio({ mes, setMes, ir, abrirFatura }: {
-  mes: number; setMes: (m: number) => void; ir: (v: string) => void; abrirFatura: (cartao: string, mes: number) => void;
+export function Inicio({ mes, setMes, ir, abrirFatura, lancarCompra }: {
+  mes: number; setMes: (m: number) => void; ir: (v: string) => void; abrirFatura: (cartao: string, mes: number) => void; lancarCompra: (d: DadosBanco) => void;
 }) {
   const { gastos, categorias, cartoes, faturaAtual, hoje } = useCasa();
   const mesHoje = hoje.getFullYear() * 12 + hoje.getMonth();
@@ -107,6 +109,7 @@ export function Inicio({ mes, setMes, ir, abrirFatura }: {
       <div className="home-a">
         {/* agenda: hoje, resto da semana e frase do dia */}
         <AgendaInicio hoje={hoje} irAgenda={() => ir('agenda-lista')} irDia={() => ir('meu-dia')} />
+        <ParaLancar lancar={lancarCompra} />
 
         {/* resumo do mês */}
         <div className="resumo-card">

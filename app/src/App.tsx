@@ -33,6 +33,7 @@ export function Esqueleto() {
   );
 }
 import { lerDadosBanco, pedeFechar, type DadosBanco } from './lib/aviso-banco';
+import { lerEntrega, receber, resolver } from './lib/para-lancar';
 import { esquecerPendente, guardarPendente, lerPendente } from './lib/sessao';
 
 type Tela = 'inicio' | 'lancamentos' | 'lancar' | 'analise' | 'faturas' | 'agenda' | 'ajustes';
@@ -99,7 +100,7 @@ export function App() {
   const [abrirAg, setAbrirAg] = useState<AbrirAgenda>(null);
   const [abaDia, setAbaDia] = useState<AbaDia>('hoje');
   const limparAbrirAg = useCallback(() => setAbrirAg(null), []);
-  const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean; cuidado?: CuidadoLancar }>({ p: null, k: 0 });
+  const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean; daLista?: boolean; cuidado?: CuidadoLancar }>({ p: null, k: 0 });
 
   useEffect(() => {
     let abrindo = true;
@@ -108,6 +109,9 @@ export function App() {
       // (fica guardado até salvar: se o app recomeçar no meio, por login ou recarga, volta preenchido)
       const h = location.hash === '#lancar' && abrindo ? lerPendente() ?? '' : location.hash;
       const aviso = lerDadosBanco(h), fechar = pedeFechar(h);
+      if (aviso) receber([aviso]); // se sair sem salvar, fica em "Para lançar"
+      const entrega = lerEntrega(h);
+      if (entrega) { receber(entrega); history.replaceState(null, '', '#inicio'); }
       if (aviso || fechar) { guardarPendente(h); setPreset(x => ({ p: null, k: x.k + 1, aviso, fechar })); history.replaceState(null, '', '#lancar'); }
       // notificação da agenda: #agenda?resumo=dia&d=AAAA-MM-DD ou #agenda?ver=ID
       if (location.hash.startsWith('#agenda?')) {
@@ -134,6 +138,8 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, []);
   const novo = (p: PresetLancar, cuidado?: CuidadoLancar) => { esquecerPendente(); setPreset(x => ({ p, k: x.k + 1, cuidado })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
+  const lancarCompra = (d: DadosBanco) => { esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, aviso: d, daLista: true })); location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
+  const aoSalvar = () => { esquecerPendente(); const volta = preset.aviso ? resolver(preset.aviso) : undefined; if (preset.daLista) ir('inicio'); return volta; };
   const abrirFatura = (cartao: string, m: number) => { setMesFat(m); setFatAbertas(s => new Set([...s, m + '|' + cartao])); setSubFat('faturas'); ir('faturas'); };
 
   // avisos da agenda e telas extras: só depois da abertura, para não disputar com a primeira tela
@@ -188,9 +194,9 @@ export function App() {
         {!carregado ? (
           <Esqueleto />
         ) : <Suspense fallback={<Esqueleto />}>
-          {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} abrirFatura={abrirFatura} />}
+          {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} abrirFatura={abrirFatura} lancarCompra={lancarCompra} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} />}
-          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} cuidado={preset.cuidado} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={esquecerPendente /* fica na tela para lançar o próximo */} />}
+          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} cuidado={preset.cuidado} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={aoSalvar /* fica na tela para lançar o próximo; vindo de "Para lançar", volta à lista */} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}
           {tela === 'faturas' && <Faturas sub={subFat} setSub={setSubFat} mes={mesFat ?? faturaAtual} setMes={setMesFat} abertas={fatAbertas}
             alternar={k => setFatAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}

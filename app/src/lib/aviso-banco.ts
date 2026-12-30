@@ -3,7 +3,7 @@
 import type { Cartao } from '../types';
 import { bancoDoNome } from '../ui/icones';
 
-export interface DadosBanco { valor: number; local: string; banco: string; dica: string; final: string; debito: boolean; data: string }
+export interface DadosBanco { id: string; valor: number; local: string; banco: string; dica: string; final: string; debito: boolean; data: string }
 
 export function lerDadosBanco(hash: string): DadosBanco | null {
   const i = hash.indexOf('?');
@@ -13,6 +13,7 @@ export function lerDadosBanco(hash: string): DadosBanco | null {
   if (!(valor > 0)) return null;
   const d = q.get('d') ?? '';
   return {
+    id: q.get('i') || `${valor}-${d}-${(q.get('l') ?? '').trim()}`, // sem id: aplicativo anterior ao "Para lançar"
     valor, local: (q.get('l') ?? '').trim(), banco: q.get('b') ?? '', dica: q.get('c') ?? '', final: (q.get('f') ?? '').replace(/\D/g, ''),
     debito: q.get('t') === 'debito', data: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ''
   };

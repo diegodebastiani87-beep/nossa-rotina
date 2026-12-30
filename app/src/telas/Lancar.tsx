@@ -19,7 +19,8 @@ export type PresetLancar = 'parcelado' | 'estorno' | null;
 export interface CuidadoLancar { id: string; data: string; cada: number; un: Unidade }
 
 export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false, cuidado, aoConcluirCuidado }: {
-  aoSalvar: () => void; preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean; cuidado?: CuidadoLancar; aoConcluirCuidado?: () => void;
+  /** Pode devolver como voltar atrás, para o "Desfazer" do aviso. */
+  aoSalvar: () => void | (() => void); preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean; cuidado?: CuidadoLancar; aoConcluirCuidado?: () => void;
 }) {
   const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos, carregado } = useCasa();
   const toast = useToast();
@@ -166,8 +167,9 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
       const semNet = navigator.onLine === false;
       const msg = semNet ? (reemb ? 'Estorno guardado' : novos.length > 1 ? `${novos.length} parcelas guardadas` : 'Gasto guardado') + '. Sem internet: sobe sozinho quando a conexão voltar.'
         : reemb ? 'Estorno lançado' : novos.length > 1 ? `${novos.length} parcelas criadas. ${outro} já vê.` : `Gasto lançado. ${outro} já vê.`;
-      limpar(); aoSalvar();
-      toast(msg + (alvo && j?.proxima ? ` ${alvo.lembrete}: ${fmtData(j.proxima)}.` : ''), desfazer);
+      limpar();
+      const volta = aoSalvar();
+      toast(msg + (alvo && j?.proxima ? ` ${alvo.lembrete}: ${fmtData(j.proxima)}.` : ''), volta ? async () => { await desfazer(); volta(); } : desfazer);
       if (cui) {
         if (!outroCusto.current) return concluirCuidado();
         // próximo custo do mesmo registro: mantém quem pagou, a categoria e a forma de pagamento

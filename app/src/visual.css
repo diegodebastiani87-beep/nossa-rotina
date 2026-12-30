@@ -438,3 +438,10 @@ button.md-tx { cursor: pointer; min-height: 40px; align-content: center; }
 /* janela aberta: a página de trás fica parada (no computador, ui/base.tsx guarda o lugar da barra de rolagem para nada se mexer) */
 html.travado { overflow: hidden; }
 .ov, .sheet { overscroll-behavior: contain; }
+
+/* Para lançar (Início): mesmo card da agenda */
+.paralancar-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; border-top: 1px solid var(--border); padding: 12px 0; }
+.paralancar .note + .paralancar-item { border-top: 0; }
+.paralancar-item .ai-t b { white-space: normal; overflow-wrap: anywhere; }
+.paralancar-igual { grid-column: 1 / -1; font-size: .84em; color: var(--text-2); background: var(--surface-2); border-radius: 12px; padding: 8px 12px; }
+.paralancar-b { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
