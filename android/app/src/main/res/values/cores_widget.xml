@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_fundo">#ffffff</color>
+    <color name="w_texto">#14172a</color>
+    <color name="w_fraco">#6b7088</color>
+    <color name="w_roxo">#4f46e5</color>
+    <color name="w_acao">#4f46e5</color>
+    <color name="w_claro">#eef0ff</color>
+    <color name="w_verde">#16a34a</color>
+    <color name="w_aro">#c9cdda</color>
+    <color name="w_campo">#f2f3f7</color>
+    <color name="w_branco">#ffffff</color>
+    <color name="w_alerta">#fff1d6</color>
+    <color name="w_ambar">#a85f00</color>
+</resources>

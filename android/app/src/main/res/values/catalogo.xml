@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- cópia do CATALOGO de app/src/lib/mercado.ts (app/src/lib/mercado.test.ts confere se estão iguais) -->
+<resources>
+    <string-array name="catalogo" translatable="false">
+        <item>Abacate</item>
+        <item>Abacaxi</item>
+        <item>Abobrinha</item>
+        <item>Abóbora</item>
+        <item>Alface</item>
+        <item>Alho</item>
+        <item>Banana</item>
+        <item>Batata</item>
+        <item>Batata-doce</item>
+        <item>Berinjela</item>
+        <item>Beterraba</item>
+        <item>Brócolis</item>
+        <item>Cebola</item>
+        <item>Cebolinha</item>
+        <item>Cenoura</item>
+        <item>Chuchu</item>
+        <item>Couve</item>
+        <item>Couve-flor</item>
+        <item>Gengibre</item>
+        <item>Goiaba</item>
+        <item>Kiwi</item>
+        <item>Laranja</item>
+        <item>Limão</item>
+        <item>Maçã</item>
+        <item>Mamão</item>
+        <item>Manga</item>
+        <item>Maracujá</item>
+        <item>Melancia</item>
+        <item>Melão</item>
+        <item>Mandioca</item>
+        <item>Morango</item>
+        <item>Ovos</item>
+        <item>Pepino</item>
+        <item>Pera</item>
+        <item>Pêssego</item>
+        <item>Pimentão</item>
+        <item>Repolho</item>
+        <item>Rúcula</item>
+        <item>Salsinha</item>
+        <item>Tangerina</item>
+        <item>Tomate</item>
+        <item>Tomate cereja</item>
+        <item>Uva</item>
+        <item>Vagem</item>
+        <item>Bisnaguinha</item>
+        <item>Bolo pronto</item>
+        <item>Cuca</item>
+        <item>Pão de forma</item>
+        <item>Pão de hambúrguer</item>
+        <item>Pão francês</item>
+        <item>Pão integral</item>
+        <item>Pão de alho</item>
+        <item>Torrada</item>
+        <item>Bacon</item>
+        <item>Bife</item>
+        <item>Carne moída</item>
+        <item>Carne para churrasco</item>
+        <item>Costela</item>
+        <item>Coxa e sobrecoxa</item>
+        <item>Filé de peixe</item>
+        <item>Frango inteiro</item>
+        <item>Linguiça</item>
+        <item>Peito de frango</item>
+        <item>Picanha</item>
+        <item>Salsicha</item>
+        <item>Creme de leite</item>
+        <item>Iogurte</item>
+        <item>Leite</item>
+        <item>Leite condensado</item>
+        <item>Leite sem lactose</item>
+        <item>Manteiga</item>
+        <item>Margarina</item>
+        <item>Mortadela</item>
+        <item>Nata</item>
+        <item>Presunto</item>
+        <item>Queijo colonial</item>
+        <item>Queijo mussarela</item>
+        <item>Queijo ralado</item>
+        <item>Requeijão</item>
+        <item>Salame</item>
+        <item>Achocolatado</item>
+        <item>Açúcar</item>
+        <item>Amendoim</item>
+        <item>Arroz</item>
+        <item>Aveia</item>
+        <item>Azeite</item>
+        <item>Azeitona</item>
+        <item>Atum</item>
+        <item>Biscoito</item>
+        <item>Bolacha recheada</item>
+        <item>Bolacha salgada</item>
+        <item>Café</item>
+        <item>Caldo de galinha</item>
+        <item>Canela</item>
+        <item>Chá</item>
+        <item>Chocolate</item>
+        <item>Coco ralado</item>
+        <item>Erva-mate</item>
+        <item>Ervilha</item>
+        <item>Extrato de tomate</item>
+        <item>Farinha de mandioca</item>
+        <item>Farinha de milho</item>
+        <item>Farinha de trigo</item>
+        <item>Feijão</item>
+        <item>Fermento</item>
+        <item>Gelatina</item>
+        <item>Geleia</item>
+        <item>Granola</item>
+        <item>Ketchup</item>
+        <item>Lentilha</item>
+        <item>Macarrão</item>
+        <item>Maionese</item>
+        <item>Massa de lasanha</item>
+        <item>Mel</item>
+        <item>Milho verde</item>
+        <item>Molho de tomate</item>
+        <item>Mostarda</item>
+        <item>Óleo</item>
+        <item>Orégano</item>
+        <item>Pimenta</item>
+        <item>Pipoca</item>
+        <item>Polvilho</item>
+        <item>Sal</item>
+        <item>Salgadinho</item>
+        <item>Sardinha</item>
+        <item>Vinagre</item>
+        <item>Batata frita congelada</item>
+        <item>Hambúrguer</item>
+        <item>Lasanha congelada</item>
+        <item>Nuggets</item>
+        <item>Pão de queijo</item>
+        <item>Pizza</item>
+        <item>Polpa de fruta</item>
+        <item>Sorvete</item>
+        <item>Água com gás</item>
+        <item>Água mineral</item>
+        <item>Água de coco</item>
+        <item>Cerveja</item>
+        <item>Energético</item>
+        <item>Refrigerante</item>
+        <item>Suco</item>
+        <item>Vinho</item>
+        <item>Água sanitária</item>
+        <item>Álcool</item>
+        <item>Amaciante</item>
+        <item>Desinfetante</item>
+        <item>Detergente</item>
+        <item>Esponja</item>
+        <item>Inseticida</item>
+        <item>Lã de aço</item>
+        <item>Limpador multiuso</item>
+        <item>Limpa-vidros</item>
+        <item>Pano de chão</item>
+        <item>Sabão em pó</item>
+        <item>Sabão líquido</item>
+        <item>Saco de lixo</item>
+        <item>Tira-manchas</item>
+        <item>Absorvente</item>
+        <item>Algodão</item>
+        <item>Condicionador</item>
+        <item>Cotonete</item>
+        <item>Creme dental</item>
+        <item>Desodorante</item>
+        <item>Escova de dente</item>
+        <item>Fio dental</item>
+        <item>Fralda</item>
+        <item>Lenço umedecido</item>
+        <item>Papel higiênico</item>
+        <item>Protetor solar</item>
+        <item>Sabonete</item>
+        <item>Shampoo</item>
+        <item>Areia para gato</item>
+        <item>Carvão</item>
+        <item>Filtro de café</item>
+        <item>Fósforo</item>
+        <item>Guardanapo</item>
+        <item>Lâmpada</item>
+        <item>Papel alumínio</item>
+        <item>Papel-toalha</item>
+        <item>Pilha</item>
+        <item>Plástico-filme</item>
+        <item>Ração</item>
+        <item>Vela</item>
+    </string-array>
+</resources>

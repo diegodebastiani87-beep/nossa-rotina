@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- o acesso do widget não sai do celular (Android até 11) -->
+<full-backup-content><exclude domain="sharedpref" path="widget.xml" /></full-backup-content>

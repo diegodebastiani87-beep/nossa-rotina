@@ -18,6 +18,7 @@ public class Site extends LauncherActivity {
     static String inicio(Context ctx) {
         String versao = "";
         try { versao = "?apk=" + ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode; } catch (Exception semVersao) { /* abre assim mesmo */ }
+        if (WidgetMercado.faltaLigar(ctx)) versao += (versao.isEmpty() ? "?" : "&") + "w=1"; // o app entrega o login ao widget sozinho
         synchronized (LeitorNotificacoes.class) {
             SharedPreferences p = ctx.getSharedPreferences(LeitorNotificacoes.PREFS, MODE_PRIVATE);
             String fila = p.getString(LeitorNotificacoes.FILA, "");

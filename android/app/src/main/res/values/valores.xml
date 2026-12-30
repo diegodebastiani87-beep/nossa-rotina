@@ -7,6 +7,8 @@
     <string name="endereco_rapido">https://diegodebastiani87-beep.github.io/nossa-rotina/v2/#lancar?fechar=1</string>
     <string name="widget_rotulo">Novo gasto</string>
     <string name="widget_descricao">Abre o Lar em Dia direto no lançamento</string>
+    <string name="widget_mercado_rotulo">Mercado e dia</string>
+    <string name="widget_mercado_descricao">Lista de mercado, compromissos de hoje e botão para incluir gasto, compromisso ou tarefa</string>
     <string name="leitor_nome">Lar em Dia: compras do banco</string>
     <string name="avisos_titulo">Avisos do banco</string>
     <!-- liga o APK ao site; o site confirma com /.well-known/assetlinks.json (repositório diegodebastiani87-beep.github.io) -->
