@@ -216,9 +216,8 @@ function Detalhes({ i, fechar }: { i: ItemMercado; fechar: () => void }) {
 export function MercadoInicio({ abrir }: { abrir: () => void }) {
   const f = useCasa().mercado.filter(i => !i.ok);
   return (
-    <section className="ag-inicio">
-      <div className="ai-cab"><h2><Icone nome="carrinho" tam={18} /> Mercado</h2><button onClick={abrir}>Abrir lista<Icone nome="dir" tam={16} /></button></div>
-      <div className="ai-vazio">{f.length ? <><b style={{ color: 'var(--text)' }}>{plural(f.length)}</b>: {f.slice(0, 4).map(i => i.n).join(', ')}{f.length > 4 && ` e mais ${f.length - 4}`}</> : 'Nada para comprar.'}</div>
-    </section>
+    <button type="button" className="ag-inicio mk-inicio" onClick={abrir}>
+      <Icone nome="carrinho" tam={18} /><b>Mercado</b><span>{f.length ? plural(f.length) : 'nada para comprar'}</span><em>Abrir lista<Icone nome="dir" tam={16} /></em>
+    </button>
   );
 }

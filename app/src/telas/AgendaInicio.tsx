@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useAgenda } from '../data/agenda';
 import { useDia } from '../data/dia';
 import { montarDia, txtQuando, type LinhaDia } from '../lib/dia';
 import { inicioSemana, isoDia, mensagemDoDia, ordenar, rotuloDia, somaDias, type Compromisso } from '../lib/agenda';
+import { useDobra } from '../lib/dobra';
 import { useToast } from '../ui/base';
 import { Icone } from '../ui/icones';
 
@@ -17,14 +19,14 @@ function Linha({ c, comDia, hoje }: { c: Compromisso; comDia?: boolean; hoje: st
   );
 }
 
-/** Tarefa ou cuidado pendente (ou já feito) hoje; compromissos usam a Linha acima. */
-function LinhaMeuDia({ l, feito, hoje, onClick }: { l: LinhaDia; feito?: boolean; hoje: string; onClick: () => void }) {
+/** Tarefa ou cuidado pendente hoje; compromissos usam a Linha acima. */
+function LinhaMeuDia({ l, hoje, onClick }: { l: LinhaDia; hoje: string; onClick: () => void }) {
   const t = l.k === 'tarefa' ? l.t.titulo : l.k === 'compromisso' ? l.a.titulo : l.k === 'registro' && !l.regs.every(r => r.revisao) || !l.c.ultima ? l.c.nome : l.c.lembrete;
   return (
-    <button type="button" className="ai-linha" style={feito ? { opacity: .6 } : undefined} onClick={onClick}>
+    <button type="button" className="ai-linha" onClick={onClick}>
       <span className="ai-hora num">{l.h || 'tarefa'}</span>
-      <span className="ai-t"><b>{t}</b><small>{feito ? 'Feito' : !l.d ? 'Sem data' : l.d < hoje ? 'Venceu ' + txtQuando(l.d, hoje) : 'Para hoje'}</small></span>
-      <Icone nome={feito ? 'check' : 'dir'} tam={16} />
+      <span className="ai-t"><b>{t}</b><small>{!l.d ? 'Sem data' : l.d < hoje ? 'Venceu ' + txtQuando(l.d, hoje) : 'Para hoje'}</small></span>
+      <Icone nome="dir" tam={16} />
     </button>
   );
 }
@@ -34,6 +36,8 @@ export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: 
   const { compromissos } = useAgenda();
   const dia = useDia();
   const toast = useToast();
+  const [semAberta, abrirSem] = useDobra('semana');
+  const [fraseToda, setFraseToda] = useState(false);
   const h = isoDia(hoje);
   const domingo = hoje.getDay() === 0;
   // resto da semana (até domingo); no domingo, mostra a semana que vem
@@ -43,6 +47,8 @@ export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: 
   const deHoje = ativos.filter(c => c.data === h);
   const semana = ativos.filter(c => c.data >= ini && c.data <= fim);
   const md = montarDia({ ...dia, compromissos: [] }, h), pend = [...md.atrasado, ...md.hoje, ...md.semData];
+  // card curto: compromissos de hoje sempre; tarefas completam até 4 linhas
+  const vis = pend.slice(0, Math.max(1, 4 - deHoje.length));
   const frase = mensagemDoDia(h);
   const copiar = async () => {
     try { await navigator.clipboard.writeText(frase); toast('Frase copiada'); }
@@ -55,20 +61,22 @@ export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: 
         <button onClick={irDia}>Meu dia<Icone nome="dir" tam={16} /></button>
       </div>
       {deHoje.map(c => <Linha key={c.id} c={c} hoje={h} />)}
-      {pend.slice(0, 4).map(l => <LinhaMeuDia key={l.id} l={l} hoje={h} onClick={irDia} />)}
-      {pend.length > 4 && <button className="ai-mais" onClick={irDia}>+ {pend.length - 4} no Meu dia</button>}
-      {md.feitos.map(l => <LinhaMeuDia key={l.id} l={l} feito hoje={h} onClick={irDia} />)}
+      {vis.map(l => <LinhaMeuDia key={l.id} l={l} hoje={h} onClick={irDia} />)}
+      {pend.length > vis.length && <button className="ai-mais" onClick={irDia}>+ {pend.length - vis.length} no Meu dia</button>}
+      {md.feitos.length > 0 && <button className="ai-feitos" onClick={irDia}><Icone nome="check" tam={15} />{md.feitos.length === 1 ? '1 já feita hoje' : `${md.feitos.length} já feitas hoje`}</button>}
       {!deHoje.length && !pend.length && !md.feitos.length && <div className="ai-vazio">Nenhum compromisso hoje.</div>}
 
-      <div className="ai-sub">{domingo ? 'Próxima semana' : 'Resto da semana'}</div>
-      {semana.length ? <>
+      <button type="button" className={'ai-sub dobra' + (semAberta ? ' aberta' : '')} aria-expanded={semAberta} onClick={abrirSem}>
+        {domingo ? 'Próxima semana' : 'Resto da semana'}<span>{semana.length ? (semana.length === 1 ? '1 compromisso' : `${semana.length} compromissos`) : 'nada marcado'}<Icone nome="dir" tam={15} /></span>
+      </button>
+      {semAberta && (semana.length ? <>
         {semana.slice(0, 4).map(c => <Linha key={c.id} c={c} comDia hoje={h} />)}
         {semana.length > 4 && <button className="ai-mais" onClick={irAgenda}>+ {semana.length - 4} na agenda</button>}
-      </> : <div className="ai-vazio">Nada marcado.</div>}
+      </> : <div className="ai-vazio">Nada marcado.</div>)}
 
-      <div className="ai-frase">
-        <p>{frase}</p>
-        <button onClick={() => void copiar()} aria-label="Copiar frase do dia"><Icone nome="documento" tam={16} /> Copiar</button>
+      <div className={'ai-frase' + (fraseToda ? ' toda' : '')}>
+        <p onClick={() => setFraseToda(!fraseToda)}>{frase}</p>
+        <button onClick={() => void copiar()} aria-label="Copiar frase do dia"><Icone nome="documento" tam={16} /></button>
       </div>
     </section>
   );

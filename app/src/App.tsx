@@ -146,7 +146,6 @@ export function App() {
   const lancarMercado = () => { esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, mercado: true })); location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
   const lancarCompra = (d: DadosBanco) => { esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, aviso: d, daLista: true })); location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
   const aoSalvar = () => { esquecerPendente(); const volta = preset.aviso ? resolver(preset.aviso) : undefined; if (preset.daLista) ir('inicio'); return volta; };
-  const abrirFatura = (cartao: string, m: number) => { setMesFat(m); setFatAbertas(s => new Set([...s, m + '|' + cartao])); setSubFat('faturas'); ir('faturas'); };
 
   // avisos da agenda e telas extras: só depois da abertura, para não disputar com a primeira tela
   useEffect(() => {
@@ -200,7 +199,7 @@ export function App() {
         {!carregado ? (
           <Esqueleto />
         ) : <Suspense fallback={<Esqueleto />}>
-          {tela === 'inicio' && <Inicio mes={mes} setMes={setMes} ir={ir} abrirFatura={abrirFatura} lancarCompra={lancarCompra} />}
+          {tela === 'inicio' && <Inicio ir={ir} lancarCompra={lancarCompra} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} />}
           {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} cuidado={preset.cuidado} mercado={preset.mercado} aoConcluirMercado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('mercado'); }} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={aoSalvar /* fica na tela para lançar o próximo; vindo de "Para lançar", volta à lista */} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}

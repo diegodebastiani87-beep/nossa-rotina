@@ -7,6 +7,7 @@ import { Chips, Seg } from '../ui/base';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { useAcoes } from './Acoes';
 import { corDa } from './LancRow';
+import { Ritmo } from './Ritmo';
 
 const CORES_PAG: Record<FormaPagamento, string> = { 'Dinheiro/PIX': 'var(--success)', 'Cartão Crédito': 'var(--primary)', 'Cartão Débito': 'var(--warning)', 'Vale Alimentação': 'var(--eliane)' };
 type Periodo = 'anterior' | '3meses' | '6meses' | 'ano';
@@ -55,6 +56,7 @@ export function Analise({ mes, setMes }: { mes: number; setMes: (m: number) => v
 
       {sub === 'resumo' ? <>
         <Evolucao meses={Array.from({ length: 6 }, (_, i) => mes - 5 + i)} doMes={doMes} atual={mes} emAndamento={mes === mesHoje} setMes={setMes} />
+        <Ritmo mes={mes} />
         <div className="grid2">
           <div className="card"><h2>Resumo</h2><div className="resumo">
             <div><div className="k"><PessoaRot p="Diego" tam={18} /></div><div className="v num">{brl(somaDe(it, 'Diego'))}</div></div>

@@ -496,3 +496,22 @@ html.travado { overflow: hidden; }
 .dia > span { display: block; }
 .ag-dia-t.hoje { color: var(--primary); }
 .dia + *, .dia + * .lanc { border-top: 0; }
+
+/* ===== INÍCIO CURTO: o do dia fica à vista; a semana abre com um toque (lib/dobra.ts guarda a escolha) e nenhum valor em dinheiro aparece de cara ===== */
+.dobra svg:last-child { transition: transform .2s; }
+.dobra.aberta svg:last-child { transform: rotate(90deg); }
+.ai-sub.dobra { width: calc(100% + 16px); font-family: inherit; }
+.ai-sub.dobra span { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: .92em; color: var(--text-2); }
+.ai-linha { padding: 7px 0; }
+.ai-feitos { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-3); font-size: .84em; }
+.ai-feitos svg { color: var(--success); }
+.ai-frase { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0; background: none; }
+.ai-frase p { flex: 1; min-width: 0; margin: 0; font-size: .84em; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-frase.toda p { white-space: normal; }
+.ai-frase button { flex: none; justify-content: center; width: 36px; height: 36px; padding: 0; margin: -4px -8px -4px 0; }
+.mk-inicio { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 10px 16px; color: var(--text); text-align: left; }
+.mk-inicio > svg { flex: none; color: var(--primary); }
+.mk-inicio > span { flex: 1; min-width: 0; color: var(--text-3); font-size: .86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-inicio em { display: inline-flex; align-items: center; gap: 2px; flex: none; font-style: normal; font-weight: 600; font-size: .85em; color: var(--primary); }
+@media (max-width: 999px) { .home .ag-inicio { margin-bottom: 10px; } }
+.home .semana2 { height: 92px; margin-top: 8px; }
