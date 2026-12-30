@@ -313,9 +313,6 @@ html.oculto .num:not(input) { filter: blur(7px); transition: filter .2s; }
 .ag-atalhos { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
 .ag-atalhos .chip { white-space: nowrap; }
 .ag-dia { padding-top: 12px; padding-bottom: 6px; }
-.ag-dia-t { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: .95em; margin: 2px 0 6px; }
-.ag-dia-t span { font-weight: 500; font-size: .8em; color: var(--text-3); }
-.ag-dia-t.hoje { color: var(--primary); }
 .ag-item { display: grid; grid-template-columns: 58px 1fr; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); padding: 11px 0; color: inherit; font: inherit; cursor: pointer; }
 .ag-dia-t + .ag-item, .ag-res-dia > .ag-item:first-child { border-top: 0; }
 .ag-item.inativo { opacity: .55; }
@@ -468,7 +465,7 @@ html.travado { overflow: hidden; }
 .mk-pas em { font-style: normal; min-width: 44px; text-align: center; font-weight: 650; font-size: .92em; color: var(--text-2); }
 .mk-prog { margin: 0 2px 12px; font-size: .84em; color: var(--text-3); }
 .mk-prog b { color: var(--text); }
-.mk-lista { padding-top: 4px; padding-bottom: 6px; }
+.mk-lista { padding-top: 12px; padding-bottom: 6px; }
 .mk-ordem { position: relative; } .mk-ordem > :first-child { border-top: 0; }
 .mk-al { width: 34px; height: 46px; margin-right: -8px; border: 0; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: grab; touch-action: none; }
 .md-item.arr { position: relative; z-index: 2; background: var(--surface); border-color: transparent; border-radius: 14px; box-shadow: var(--shadow-lg); margin-inline: -8px; padding-inline: 8px; }
@@ -478,7 +475,6 @@ html.travado { overflow: hidden; }
 .mk-dir { display: flex; align-items: center; gap: 6px; }
 .mk-q { min-width: 48px; min-height: 40px; border: 0; background: none; border-radius: 10px; font-weight: 700; font-size: .88em; color: var(--text); text-align: right; padding: 0 2px; }
 .mk-q.vaz { color: var(--text-muted); font-weight: 500; }
-.mk-cart { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; background: none; padding: 10px 0; font-weight: 700; font-size: .95em; }
 .mk-cart svg { transition: transform .2s; color: var(--text-3); } .mk-cart.ab svg { transform: rotate(90deg); }
 .mk-form { display: grid; gap: 14px; margin-top: 12px; }
 .mk-form .inp { font-size: 16px; }
@@ -486,3 +482,14 @@ html.travado { overflow: hidden; }
 .mk-fim { display: grid; gap: 10px; margin-top: 16px; }
 .md-item.cede { transition: transform .15s; }
 @media (prefers-reduced-motion: reduce) { .md-item.cede, .mk-cart svg { transition: none; } }
+
+/* ===== AGRUPADOR: padrão único de tudo que separa grupos dentro de uma lista (dia, bloco, "No carrinho").
+   Faixa clara, nome à esquerda, total ou contagem à direita. Tela nova usa .ag-dia-t; não criar outro estilo. O widget segue o mesmo em Semana.java e Organizar.java ===== */
+.ag-dia-t, .dia, .mk-cart { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 36px; margin: 10px -8px 4px; padding: 6px 12px; border: 0; border-radius: 11px; background: var(--primary-soft); color: var(--text); font-size: .88em; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; }
+.ag-dia > .ag-dia-t, .card > :first-child > .dia, .ag-res-dia > .ag-dia-t, .mk-lista > .mk-cart { margin-top: 0; }
+.mk-cart { width: calc(100% + 16px); }
+.ag-dia-t span, .dia .num { font-weight: 600; font-size: .92em; color: var(--text-2); }
+.dia > span:first-child { font-size: 1em; color: inherit; font-weight: inherit; } .dia > span:first-child::first-letter { text-transform: uppercase; }
+.dia > span { display: block; }
+.ag-dia-t.hoje { color: var(--primary); }
+.dia + *, .dia + * .lanc { border-top: 0; }
