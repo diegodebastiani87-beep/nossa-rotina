@@ -16,6 +16,7 @@ public class FecharApp extends Activity {
         Uri u = getIntent().getData();
         String msg = u != null ? u.getQueryParameter("m") : null;
         if (msg != null && !msg.isEmpty()) Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_SHORT).show();
+        Sincronizar.ja(this, null); // o widget mostra a lista sem o que acabou de ser concluído
         moveTaskToBack(true);
         finish();
     }

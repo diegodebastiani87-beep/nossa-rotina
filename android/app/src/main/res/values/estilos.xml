@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Janela" parent="@android:style/Theme.Material.Light.Dialog">
+        <item name="android:windowBackground">@drawable/w_fundo</item>
+        <item name="android:colorAccent">@color/w_roxo</item>
+    </style>
+</resources>

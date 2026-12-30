@@ -12,6 +12,8 @@
 
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/backup_regras"
+        android:fullBackupContent="@xml/backup"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nome_app"
         android:supportsRtl="true"
@@ -116,6 +118,59 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_gasto_info" />
         </receiver>
+
+        <!-- widget "Mercado e dia" e as janelas que ele abre por cima da tela inicial -->
+        <receiver android:name=".WidgetMercado" android:exported="true" android:label="@string/widget_mercado_rotulo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mercado_info" />
+        </receiver>
+        <service android:name=".ListaMercado" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".Sincronizar" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity
+            android:name=".Adicionar"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="br.laremdia.app.janela"
+            android:theme="@style/Janela" />
+        <activity
+            android:name=".Organizar"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="br.laremdia.app.janela"
+            android:theme="@style/Janela" />
+        <activity
+            android:name=".Semana"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="br.laremdia.app.janela"
+            android:theme="@style/Janela" />
+        <activity
+            android:name=".Novo"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="br.laremdia.app.janela"
+            android:theme="@style/Janela" />
+
+        <!-- botão "Ligar o widget" do app -->
+        <activity
+            android:name=".LigarWidget"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="laremdia" android:host="widget" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"
