@@ -6,7 +6,7 @@ import { comprasParceladas, type Item } from '../lib/consultas';
 import { ehCredito, ehParcelado, ehReembolso, FORMAS_PAGAMENTO, PESSOAS, type FormaPagamento, type Gasto, type Pessoa } from '../types';
 import { Seg, Sheet, useToast } from '../ui/base';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
-import { CartaoMini } from '../ui/cartao';
+import { EscolherCartao } from '../ui/cartao';
 import { corDa, LancSwipe } from './LancRow';
 
 interface Acoes {
@@ -202,13 +202,13 @@ function Edicao({ id, fechar }: { id: string; fechar: () => void }) {
           <div><label className="l" htmlFor="eSub">Subcategoria</label><select className="inp" id="eSub" value={f.subcategoria} onChange={e => set({ subcategoria: e.target.value })}><option value="">—</option>{subs.map(s => <option key={s}>{s}</option>)}</select></div></div>
         <div><label className="l" htmlFor="eObs">Detalhes (opcional)</label><input className="inp" id="eObs" value={f.observacao} onChange={e => set({ observacao: e.target.value })} /></div>
         <div><label className="l">Quem</label><Seg className="tog" valor={f.usuario} opcoes={PESSOAS.map(p => [p, <PessoaRot key={p} p={p} />])} onChange={v => set({ usuario: v })} /></div>
-        <div><label className="l">Pagamento</label><Seg className="tog" valor={f.formaPagamento} opcoes={FORMAS_PAGAMENTO.map(p => [p.valor, <Rot key={p.valor} ic={p.icone}>{p.curto}</Rot>])} onChange={v => set({ formaPagamento: v, data: f.data })} /></div>
+        <div><label className="l">Pagamento</label><div className="pag-caixa"><Seg className="seg pag" valor={f.formaPagamento} opcoes={FORMAS_PAGAMENTO.map(p => [p.valor, <Rot key={p.valor} ic={p.icone}>{p.curto}</Rot>])} onChange={v => set({ formaPagamento: v, data: f.data })} /></div></div>
         {cred && <>
-          <div><label className="l">Cartão</label><div className="cc-pick">{cartoes.map(c => <CartaoMini key={c.nome} nome={c.nome} banco={c.banco} selecionado={c.nome === f.cartao} onClick={() => set({ cartao: c.nome })} />)}</div></div>
-          <div className="row2">
+          <div><label className="l">Cartão</label><EscolherCartao cartoes={cartoes} valor={f.cartao} onChange={x => set({ cartao: x })} /></div>
+          <div className="ed-cred">
             <div><label className="l">{f.parcelado && !f.reembolso ? '1ª parcela na fatura de' : 'Fatura'}</label>
               <div className="mesadj"><button onClick={() => set({ mesFatura: f.mesFatura - 1, mesManual: true })} aria-label="Mês anterior"><Icone nome="esq" tam={18} /></button><div className="m">{idxCurto(f.mesFatura)}<small>{f.mesManual ? 'ajustado' : 'pelo fechamento'}</small></div><button onClick={() => set({ mesFatura: f.mesFatura + 1, mesManual: true })} aria-label="Próximo mês"><Icone nome="dir" tam={18} /></button></div></div>
-            <div><label className="l">Forma</label><Seg className="tog" valor={f.reembolso ? 'reemb' : f.parcelado ? 'parc' : 'vista'} opcoes={[['vista', 'À vista'], ['parc', 'Parcelado'], ['reemb', 'Estorno']]} onChange={v => set({ parcelado: v === 'parc', reembolso: v === 'reemb' })} /></div>
+            <div><label className="l">Forma</label><Seg className="seg ln-seg" valor={f.reembolso ? 'reemb' : f.parcelado ? 'parc' : 'vista'} opcoes={[['vista', 'À vista'], ['parc', 'Parcelado'], ['reemb', 'Estorno']]} onChange={v => set({ parcelado: v === 'parc', reembolso: v === 'reemb' })} /></div>
           </div>
           {f.parcelado && !f.reembolso && <div className="parc-in" style={{ marginTop: 0 }}><label className="l" htmlFor="eN" style={{ margin: 0 }}>Número de parcelas</label><input className="inp num" id="eN" type="number" min={2} max={99} value={f.n} onChange={e => set({ n: e.target.value })} /><span className="hint">recalcula todas as parcelas</span></div>}
         </>}

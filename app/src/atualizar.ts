@@ -1,8 +1,8 @@
 import { registerSW } from 'virtual:pwa-register';
-import { podeTrocar } from './lib/atualizacao';
+import { buscarVersao, podeTrocar } from './lib/atualizacao';
 
 /** Recarregar agora atrapalharia? (lançamento aberto, janela aberta, campo em edição ou login em andamento) */
-function emUso() {
+export function emUso() {
   const a = document.activeElement;
   return location.hash.startsWith('#lancar')
     || !!document.querySelector('[role=dialog]:not([data-livre]), .entrar button:disabled, .reentrar button:disabled')
@@ -21,6 +21,10 @@ function recarregar() {
   location.reload();
   return true;
 }
+
+let agora: () => Promise<boolean> = async () => { location.reload(); return true; };
+/** Pedido da pessoa (puxar a tela): busca a versão nova e recarrega. false = não deu, e nada mudou na tela. */
+export const atualizarAgora = () => agora();
 
 /**
  * PWA: guarda o app para abrir sem internet e se atualiza sozinho, sem ninguém precisar fechar ou reinstalar.
@@ -55,6 +59,16 @@ export function manterAtualizado() {
       });
     }
   });
+
+  agora = async () => {
+    if (navigator.onLine === false) return false;
+    trocando = true; // a troca automática não entra no meio
+    const r = registro ? await buscarVersao(registro) : 'igual';
+    if (r === 'falhou') { trocando = false; return false; }
+    if (r === 'nova') { void atualizar(); setTimeout(() => location.reload(), 4000); } // a troca já recarrega; o prazo é só garantia
+    else location.reload();
+    return true;
+  };
 
   for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) window.addEventListener(e, () => { toque = Date.now(); }, { passive: true, capture: true });
   window.addEventListener('input', () => { digitou = true; }, true);

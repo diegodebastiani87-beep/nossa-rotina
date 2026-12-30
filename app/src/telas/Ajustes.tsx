@@ -1,3 +1,4 @@
+import { alternarFavorito, ehFavorito } from '../lib/cartoes';
 import { useEffect, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import { salvarApelido, salvarCartoes, salvarCategorias, useCasa } from '../data/store';
@@ -161,7 +162,9 @@ function Cartoes() {
           <div key={c.nome} className="cartao-row2">
             <CartaoMini nome={c.nome} banco={c.banco} linha={(BANCOS.find(b => b.id === c.banco) ?? bancoDoNome(c.nome))?.nome ?? 'Cor automática'} onClick={() => setEstiloDe(estiloDe === i ? null : i)} />
             <div>
-            <div className="nm"><button className="linkbtn" style={{ padding: 0 }} onClick={() => setEstiloDe(estiloDe === i ? null : i)}>{estiloDe === i ? 'Fechar' : 'Trocar banco'}</button>
+            <div className="nm"><button type="button" className={'cc-fav' + (ehFavorito(c, cartoes) ? ' on' : '')} aria-pressed={ehFavorito(c, cartoes)} aria-label={`${c.nome}: favorito`} title="Favorito: aparece primeiro no Novo gasto"
+                onClick={() => void gravar(alternarFavorito(cartoes, c.nome), ehFavorito(c, cartoes) ? `${c.nome} saiu dos favoritos` : `${c.nome} é favorito`)}><Icone nome="estrela" tam={19} /></button>
+              <button className="linkbtn" style={{ padding: 0 }} onClick={() => setEstiloDe(estiloDe === i ? null : i)}>{estiloDe === i ? 'Fechar' : 'Trocar banco'}</button>
               <button className="mini-del" onClick={() => {
                 if (confirmar !== i) { setConfirmar(i); return; }
                 setConfirmar(null); const antes = cartoes;
@@ -174,7 +177,7 @@ function Cartoes() {
             {estiloDe === i && <div className="full"><EscolherBanco valor={c.banco ?? ''} nome={c.nome} onChange={id => void gravar(cartoes.map((x, j) => j === i ? { ...x, banco: id || undefined } : x), `Visual de ${c.nome} atualizado`)} /></div>}
           </div>
         )) : <div className="vazio">Nenhum cartão cadastrado.</div>}
-        <div className="note" style={{ marginTop: 8 }}>Mudar o fechamento vale para as próximas compras. As já lançadas continuam na fatura em que estão.</div>
+        <div className="note" style={{ marginTop: 8 }}>Os cartões com estrela aparecem primeiro no Novo gasto. Mudar o fechamento vale para as próximas compras. As já lançadas continuam na fatura em que estão.</div>
       </div>
       <div className="card"><h2>Novo cartão</h2>
         <div style={{ display: 'grid', gap: 12 }}>

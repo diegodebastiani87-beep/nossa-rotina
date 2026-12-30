@@ -5,6 +5,7 @@ import { useAuth } from './data/auth';
 import { DIAS_SEMANA, idxLongo, MESES_LONGOS } from './lib/datas';
 import { Logo, Sheet } from './ui/base';
 import { Icone } from './ui/icones';
+import { Puxar } from './ui/puxar';
 import { Inicio } from './telas/Inicio';
 import { Abertura } from './telas/Abertura';
 import { Lancamentos } from './telas/Lancamentos';
@@ -179,7 +180,7 @@ export function App() {
       </header>
 
       <div className="shell">
-        <div className={'pagehead' + (tela === 'inicio' ? ' ph-inicio' : '')}>
+        <div className={'pagehead' + (tela === 'inicio' ? ' ph-inicio' : tela === 'lancar' ? ' ph-lancar' : '')}>
           <div>
             <div className="eyebrow">{tela === 'inicio' ? dataHoje : 'Lar em Dia'}</div>
             <h1>{tela === 'inicio' ? `${saudacao(hoje)}, ${quem}` : info.t}</h1>
@@ -219,6 +220,7 @@ export function App() {
         <button className={emMais || mais ? 'on' : ''} onClick={() => setMais(true)} aria-haspopup="dialog"><span className="ic"><Icone nome="pontos" /></span>Mais</button>
       </nav>
 
+      <Puxar />
       <Abertura podeMostrar={carregado && tela === 'inicio' && !mais} />
       {mais && <Sheet onClose={() => setMais(false)} titulo="Mais opções">
         <div className="mais-grade">

@@ -1,6 +1,18 @@
+import { ordenarCartoes } from '../lib/cartoes';
+import type { Cartao } from '../types';
 import { BANCOS, bancoDoNome, Icone, varsCartao } from './icones';
 
-/** Cartão pequeno no estilo do banco: usado para escolher o cartão no Lançar e na lista de Ajustes. */
+/** Escolha do cartão em botões baixos, todos à vista (quebram a linha se faltar espaço), com os favoritos na frente. */
+export function EscolherCartao({ cartoes, valor, onChange }: { cartoes: Cartao[]; valor: string; onChange: (nome: string) => void }) {
+  return (
+    <div className="cc-lin" role="group" aria-label="Cartão">
+      {ordenarCartoes(cartoes).map(c => (
+        <button key={c.nome} type="button" className={c.nome === valor ? 'on' : ''} style={varsCartao(c.nome, c.banco)} aria-pressed={c.nome === valor} onClick={() => onChange(c.nome)}>{c.nome === valor && <Icone nome="check" tam={12} traco={3} />}{c.nome}</button>))}
+    </div>
+  );
+}
+
+/** Cartão pequeno no estilo do banco: usado na lista de Ajustes. */
 export function CartaoMini({ nome, banco, linha, selecionado, onClick }: { nome: string; banco?: string; linha?: string; selecionado?: boolean; onClick?: () => void }) {
   return (
     <button type="button" className={'cc-mini' + (selecionado ? ' sel' : '')} style={varsCartao(nome, banco)} onClick={onClick} aria-pressed={selecionado}>

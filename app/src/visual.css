@@ -541,3 +541,65 @@ html.travado { overflow: hidden; }
 .lc-pes > span:last-child { text-align: right; }
 .catx .subs2 div { grid-template-columns: minmax(0, 1fr) 48px auto; } .catx .subs2 b { white-space: nowrap; } .catx .subs2 .pct { font-size: .92em; margin-left: 10px; }
 .resumo .pct { display: block; margin: 2px 0 0; }
+
+/* forma de pagamento: a faixa .seg do app, em uma linha só; sem espaço (celular estreito ou letra grande) o ícone sai e o nome fica inteiro */
+.pag-caixa { container-type: inline-size; }
+.seg.pag { margin: 0; padding: 3px; gap: 2px; border-radius: 12px; }
+.seg.pag button { flex: 1 1 auto; min-width: 0; padding: 8px 2px; border-radius: 9px; font-size: .82em; }
+.seg.pag .rot { gap: 4px; }
+.seg.pag svg { width: 14px; height: 14px; opacity: .8; }
+.seg.pag button.on { color: var(--primary); }
+@container (max-width: 18.8em) { .seg.pag svg { display: none; } }
+
+/* puxar para atualizar (ui/puxar.tsx); o gesto do navegador fica desligado para não acontecerem os dois */
+html { overscroll-behavior-y: none; }
+.puxar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 4px); left: 50%; z-index: 45; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm); color: var(--text-3); pointer-events: none; transition: transform .22s var(--ease), opacity .22s; }
+.puxar.mexendo { transition: none; }
+.puxar.pronto { color: var(--primary); }
+.puxar span { display: grid; }
+.puxar.indo span { animation: girar .9s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ===== Novo gasto compacto: os mesmos campos, sem títulos numerados, para caber na tela do celular ===== */
+.ln { padding: 14px; }
+.ln .sec { margin-bottom: 12px; }
+.ln .valor { padding: 7px 12px; font-size: 1.8em; }
+.ln .inp:not(.valor) { padding-block: 9px; }
+.ln label.l { margin-bottom: 4px; }
+.ln-seg { margin: 0; padding: 3px; gap: 2px; border-radius: 12px; }
+.ln-seg button { padding: 7px 4px; border-radius: 9px; }
+.ln-seg button.on { color: var(--primary); }
+.ln-rot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ln-rot .linkbtn { padding: 6px 0 6px 12px; margin: -6px 0 -2px; font-size: .8em; }
+.ln-cat { margin-top: 10px; }
+.ln-cat .inp { padding-inline: 8px 4px; text-overflow: ellipsis; }
+.ln-data { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.ln-data label.l { margin: 0; }
+.ln .credito { padding: 12px; gap: 12px; margin-bottom: 12px; border-radius: 16px; }
+.ln .credito .inp[type=date] { padding-inline: 8px; min-width: 0; }
+.ln .cc-mini { min-height: 54px; gap: 4px; padding: 8px 10px; }
+.ln .mesadj { padding: 2px; gap: 2px; border-radius: 12px; }
+.ln .mesadj button { width: 34px; height: 36px; display: grid; place-items: center; }
+.ln .mesadj .m { line-height: 1.15; font-size: .95em; }
+.ln .prev { padding: 10px 12px; gap: 10px; }
+.ln .prev-h .big { font-size: 1.2em; }
+.ln > .btn { padding: 13px; }
+.pagehead.ph-lancar { padding: 6px 0 8px; } .ph-lancar h1 { font-size: 1.3em; } .ph-lancar .eyebrow { display: none; }
+.ln { container-type: inline-size; }
+.ln .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ln .row2 > div { min-width: 0; }
+.ln .credito .inp[type=date] { font-size: .92em; padding-inline: 7px 5px; min-height: 42px; }
+.ln .mesadj button { width: 30px; flex: none; }
+.ln > .btn { margin-top: 0; }
+/* letra grande ou tela muito estreita: um campo por linha, para nada ficar cortado */
+@container (max-width: 17.5em) { .ln .row2 { grid-template-columns: minmax(0, 1fr); } }
+.ln .parc-in { margin-top: 10px; gap: 8px; } .ln .parc-in .inp { width: 60px; padding-inline: 4px; } .ln .parc-in .hint { white-space: nowrap; }
+
+/* cartões em botões baixos, todos à vista; na cor do banco; o escolhido ganha contorno e ✓ */
+.cc-lin { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-lin button { flex: 1 1 auto; min-height: 36px; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 0; border-radius: 10px; background: linear-gradient(135deg, var(--a), var(--b)); color: var(--tx, #fff); font-size: .74em; letter-spacing: -.015em; font-weight: 700; }
+.cc-lin { padding: 3px; margin: -3px; }
+.cc-lin button.on { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3.5px var(--primary); }
+.cc-fav { border: 0; background: none; padding: 6px; margin: -6px; color: var(--text-3); display: grid; }
+.cc-fav.on { color: #e0a100; } .cc-fav.on svg { fill: currentColor; }
+.ed-cred { display: grid; gap: 12px; }

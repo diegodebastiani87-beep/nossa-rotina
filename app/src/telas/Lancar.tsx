@@ -13,7 +13,8 @@ import { Seg, useToast } from '../ui/base';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { GraficoParcelas } from './Parcelas';
 import { usePrefs } from '../data/preferencias';
-import { CartaoMini } from '../ui/cartao';
+import { EscolherCartao } from '../ui/cartao';
+import { cartaoInicial } from '../lib/cartoes';
 import { acharApelido, cartaoDoAviso, chaveApelido, fecharApp, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
 
 export type PresetLancar = 'parcelado' | 'estorno' | null;
@@ -79,7 +80,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     const m = categorias.find(x => x.subs.includes('Supermercado')) ?? categorias.find(x => /^alimenta/i.test(x.nome));
     if (m) { catManual.current = true; setCategoria(m.nome); setSub(m.subs.includes('Supermercado') ? 'Supermercado' : ''); }
   }, [mercado, categorias]);
-  useEffect(() => { if (cartoes.length) setCartao(atual => cartoes.some(c => c.nome === atual) ? atual : cartoes[0].nome); }, [cartoes, cartao]);
+  useEffect(() => { if (cartoes.length) setCartao(atual => cartoes.some(c => c.nome === atual) ? atual : cartaoInicial(cartoes, prefs.quem)!.nome); }, [cartoes, cartao, prefs.quem]);
 
   const cred = pag === 'Cartão Crédito';
   const nNum = parseInt(nTxt);
@@ -209,7 +210,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   if (n > 1) for (let i = kEf - 1; i < n; i++) extra.set(prim + (i - (kEf - 1)), vps[i]);
 
   return (
-    <div className="card">
+    <div className="card ln">
       {cui && <div className="aviso-banco md-cuidado"><Icone nome="check" tam={18} /><span>
         <b>{cui.nome}</b>, feito em {fmtData(cuidado.data)}. {regDoDia ? 'Já registrado.' : 'A tarefa é registrada quando você salvar a despesa.'}
         {custosDoDia.map(({ g, v }) => <span key={g.id} className="md-custo"><span>{g.observacao || g.descricao}</span><span className="num">{brl(v)}</span></span>)}
@@ -221,12 +222,10 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
         <b>Compra do mercado</b>, {plural(pegos)} no carrinho. A lista é concluída quando você salvar a despesa.
         <br /><button type="button" className="linkbtn" onClick={() => void semLancar()}>Concluir sem lançar o gasto</button></span></div>}
       {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}
-      <div className="sec">
-        <div className="sec-t"><span className="n">1</span>Quem gastou</div>
-        <Seg className="tog" valor={quem} opcoes={PESSOAS.map(p => [p, <PessoaRot key={p} p={p} tam={22} />])} onChange={setQuem} />
+      <div className="sec" role="group" aria-label="Quem gastou">
+        <Seg className="seg ln-seg" valor={quem} opcoes={PESSOAS.map(p => [p, <PessoaRot key={p} p={p} tam={20} />])} onChange={setQuem} />
       </div>
       <div className="sec">
-        <div className="sec-t"><span className="n">2</span>Quanto</div>
         <input className="inp valor num" inputMode="numeric" autoComplete="off" aria-label="Valor" value={brl(centavos / 100)}
           onChange={e => setCentavos(Number(e.target.value.replace(/\D/g, '').slice(0, 11)) || 0)} />
         {n > 1 && <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
@@ -235,8 +234,8 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
         </div>}
       </div>
       <div className="sec">
-        <div className="sec-t"><span className="n">3</span>Onde foi</div>
-        <label className="l" htmlFor="desc">Local / Estabelecimento</label>
+        <div className="ln-rot"><label className="l" htmlFor="desc">Local / Estabelecimento</label>
+          <button type="button" className="linkbtn" aria-expanded={verObs} onClick={() => setVerObs(!verObs)}>{verObs ? '− Detalhes' : '+ Detalhes'}</button></div>
         <div className="campo-sug">
           <input className="inp" id="desc" autoComplete="off" placeholder="Ex: Havan, Posto Tigrão, Super Viza" value={desc}
             onChange={e => { setDesc(e.target.value); setSugAberta(true); setSugIdx(-1); }} onFocus={() => setSugAberta(true)} onBlur={() => setTimeout(() => setSugAberta(false), 150)}
@@ -254,41 +253,39 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
               </button>))}</div>
           )}
         </div>
-        <div className="row2 st" style={{ marginTop: 12 }}>
+        <div className="row2 ln-cat">
           <div><label className="l" htmlFor="cat">Categoria</label><select className="inp" id="cat" value={categoria} onChange={e => { catManual.current = true; setCategoria(e.target.value); setSub(''); }}>{categorias.map(x => <option key={x.nome}>{x.nome}</option>)}</select></div>
           <div><label className="l" htmlFor="sub">Subcategoria</label><select className="inp" id="sub" value={sub} onChange={e => setSub(e.target.value)}><option value="">—</option>{subs.map(s => <option key={s}>{s}</option>)}</select></div>
         </div>
-        <button type="button" className="linkbtn" aria-expanded={verObs} onClick={() => setVerObs(!verObs)}>{verObs ? '− Ocultar detalhes' : '+ Adicionar detalhes (opcional)'}</button>
         {verObs && <div style={{ marginTop: 8 }}><label className="l" htmlFor="obs">Detalhes (o que foi)</label><input className="inp" id="obs" autoFocus={!cui} value={obs} onChange={e => setObs(e.target.value)} placeholder={cui ? 'Ex: Óleo 2T, Combustível' : 'Ex: Abastecimento Carro, Presente para o fulano'} /></div>}
       </div>
-      <div className="sec">
-        <div className="sec-t"><span className="n">4</span>Como pagou</div>
-        <Seg className="tog" valor={pag} opcoes={FORMAS_PAGAMENTO.map(f => [f.valor, <Rot key={f.valor} ic={f.icone}>{f.curto}</Rot>])} onChange={setPag} />
+      <div className="sec" role="group" aria-label="Como pagou">
+        <div className="pag-caixa"><Seg className="seg pag" valor={pag} opcoes={FORMAS_PAGAMENTO.map(f => [f.valor, <Rot key={f.valor} ic={f.icone}>{f.curto}</Rot>])} onChange={setPag} /></div>
       </div>
       {!cred && (
-        <div className="sec"><div className="sec-t"><span className="n">5</span>Quando</div>
-          <input type="date" className="inp" aria-label="Data" value={dataSimples} onChange={e => setDataSimples(e.target.value)} /></div>
+        <div className="sec ln-data"><label className="l" htmlFor="dSimples">Data</label>
+          <input type="date" className="inp" id="dSimples" value={dataSimples} onChange={e => setDataSimples(e.target.value)} /></div>
       )}
       {cred && (
         <div className="credito">
-          <div><label className="l">Cartão</label>
-            {cartoes.length ? <div className="cc-pick">{cartoes.map(x => <CartaoMini key={x.nome} nome={x.nome} banco={x.banco} linha={`fecha ${x.fechamento} · vence ${x.vencimento}`} selecionado={x.nome === cartao} onClick={() => { setCartao(x.nome); setMesManual(null); }} />)}</div>
+          <div>
+            {cartoes.length ? <EscolherCartao cartoes={cartoes} valor={cartao} onChange={x => { setCartao(x); setMesManual(null); }} />
               : <div className="note">Cadastre um cartão em Ajustes → Cartões.</div>}</div>
-          <div className="row2 st">
+          <div className="row2">
             <div><label className="l" htmlFor="dc">Data da compra</label><input type="date" className="inp" id="dc" value={dataCompra} onChange={e => { setDataCompra(e.target.value); setMesManual(null); }} /></div>
-            <div><label className="l">{reemb ? 'Desconta na fatura de' : '1ª parcela cai na fatura de'}</label>
+            <div><label className="l">{reemb ? 'Desconta na fatura' : n > 1 ? '1ª parcela na fatura' : 'Cai na fatura'}</label>
               <div className="mesadj"><button type="button" onClick={() => setMesManual(prim - 1)} aria-label="Mês anterior"><Icone nome="esq" tam={18} /></button>
-                <div className="m">{idxCurto(prim)}<small>{mesManual != null && mesManual !== mesAuto ? <span className="tag warn">ajustado</span> : 'pelo fechamento do cartão'}</small></div>
+                <div className="m">{idxCurto(prim)}<small>{mesManual != null && mesManual !== mesAuto ? <span className="tag warn">ajustado</span> : 'automático'}</small></div>
                 <button type="button" onClick={() => setMesManual(prim + 1)} aria-label="Próximo mês"><Icone nome="dir" tam={18} /></button></div></div>
           </div>
-          {!reemb && <div>
-            <label className="l">Forma</label>
-            <Seg className="tog" valor={parcelado ? 'p' : 'v'} opcoes={[['v', 'À vista'], ['p', <Rot key="p" ic="parcelas">Parcelado</Rot>]]} onChange={x => { setParcelado(x === 'p'); if (x !== 'p' && modoValor === 'parcela') { setCentavos(centavos * n); setModoValor('total'); } }} />
-            {parcelado && <div className="parc-in">
+          <div role="group" aria-label="Forma">
+            <Seg className="seg ln-seg" valor={reemb ? 'e' : parcelado ? 'p' : 'v'} opcoes={[['v', 'À vista'], ['p', 'Parcelado'], ['e', 'Estorno']]}
+              onChange={x => { setReemb(x === 'e'); if (x === 'e') return; setParcelado(x === 'p'); if (x !== 'p' && modoValor === 'parcela') { setCentavos(centavos * n); setModoValor('total'); } }} />
+            {parcelado && !reemb && <div className="parc-in">
               <label className="l" htmlFor="nParc" style={{ margin: 0 }}>Número de parcelas</label>
               <input ref={nRef} id="nParc" autoFocus className={'inp num' + (nInvalido ? ' erro' : '')} type="number" min={2} max={99} inputMode="numeric" placeholder="Ex: 17" value={nTxt} onChange={e => setNTxt(e.target.value)} />
               <span className="hint">de 2 a 99</span></div>}
-          </div>}
+          </div>
           {n > 1 && <div>
             <label className="switch"><input type="checkbox" checked={andamento} onChange={e => setAndamento(e.target.checked)} /><span className="sw" />Compra que já está sendo paga</label>
             {andamento && <div className="indent">
@@ -298,7 +295,6 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
               <div className="note">Entram só as parcelas <b>{kEf} a {n}</b> ({n - kEf + 1} lançamentos). As {kEf - 1} já pagas ficam de fora para não mexer em faturas passadas.</div>
             </div>}
           </div>}
-          <div><label className="switch"><input type="checkbox" checked={reemb} onChange={e => setReemb(e.target.checked)} /><span className="sw" />É um estorno / reembolso</label></div>
           {c && total > 0 && (
             <div className="prev" aria-live="polite">
               {reemb ? <div className="prev-h"><div className="big num" style={{ color: 'var(--success)' }}>{brl(total)}</div><div className="side2">Descontado da fatura de <b>{idxCurto(prim)}</b></div></div>
