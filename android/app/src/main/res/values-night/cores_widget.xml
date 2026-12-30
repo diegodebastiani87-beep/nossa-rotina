@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="w_fundo">#141826</color>
-    <color name="w_texto">#f1f3fa</color>
-    <color name="w_fraco">#9aa1b8</color>
-    <color name="w_roxo">#a5a0ff</color>
-    <color name="w_acao">#5b52e8</color>
-    <color name="w_claro">#22243f</color>
+    <color name="w_fundo">#212c38</color>
+    <color name="w_texto">#e8eef4</color>
+    <color name="w_fraco">#9fadbb</color>
+    <color name="w_roxo">#92bdf0</color>
+    <color name="w_acao">#3a6188</color>
+    <color name="w_claro">#2b3d51</color>
     <color name="w_verde">#22a55a</color>
-    <color name="w_aro">#4a5068</color>
-    <color name="w_campo">#1f2434</color>
+    <color name="w_aro">#566a7f</color>
+    <color name="w_campo">#293644</color>
     <color name="w_branco">#ffffff</color>
-    <color name="w_alerta">#3a2d10</color>
-    <color name="w_ambar">#f5b544</color>
-    <color name="w_ficha">#31345a</color>
+    <color name="w_alerta">#3a3629</color>
+    <color name="w_ambar">#e3b368</color>
+    <color name="w_ficha">#344353</color>
+    <color name="w_mais_1">#4a6f9c</color>
+    <color name="w_mais_2">#3a6188</color>
 </resources>
