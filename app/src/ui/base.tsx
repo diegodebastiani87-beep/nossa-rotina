@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icone } from './icones';
+import { useVoltarFecha } from './voltar';
 
 // ===== Logo (cada cópia com seu próprio id de gradiente) =====
 export function Logo() {
@@ -52,6 +53,7 @@ function travarFundo() {
 /** livre: não segura a troca de versão do app (atualizar.ts), porque não há nada preenchido que se perca. */
 export function Sheet({ onClose, titulo, livre, children }: { onClose: () => void; titulo?: string; livre?: boolean; children: ReactNode }) {
   useEffect(travarFundo, []);
+  useVoltarFecha(onClose);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);

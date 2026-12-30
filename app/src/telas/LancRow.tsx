@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react';
+import { usePrefs } from '../data/preferencias';
 import { useCasa } from '../data/store';
 import { ehNovo, type Item } from '../lib/consultas';
 import { ehCredito, ehReembolso } from '../types';
@@ -11,6 +13,9 @@ export const corDa = (cats: { nome: string; cor: string }[], nome: string) => ca
 /** Linha de lançamento. modo "fatura" mostra a parcela (3/17); "compra" mostra a compra inteira (17x). */
 export function LancRow({ g, modo = 'compra' }: { g: Item; modo?: 'compra' | 'fatura' }) {
   const { categorias } = useCasa();
+  const { oculto } = usePrefs();
+  // com os valores ocultos, o canto direito inteiro da linha mostra o valor; o resto dela abre o lançamento
+  const verValor = (e: MouseEvent<HTMLElement>) => { e.stopPropagation(); e.currentTarget.querySelector<HTMLElement>('.din-oc')?.click(); };
   const reemb = ehReembolso(g);
   const inteiro = g.colapsado;
   const valor = Math.abs(g.v);
@@ -27,7 +32,7 @@ export function LancRow({ g, modo = 'compra' }: { g: Item; modo?: 'compra' | 'fa
         </span>
         <span className="s"><span className={'who ' + (g.usuario === 'Diego' ? 'd' : 'e')} /> {sub}{g.observacao ? ` · ${g.observacao}` : ''}</span>
       </span>
-      <span className="v num" style={reemb ? { color: 'var(--success)' } : undefined}>
+      <span className={'v num' + (oculto ? ' toca' : '')} onClick={oculto ? verValor : undefined} style={reemb ? { color: 'var(--success)' } : undefined}>
         {reemb ? '−' : ''}<Din v={valor} />
         {inteiro && g.parcelaTotal ? <small style={{ color: 'var(--text-3)' }}>{g.parcelaTotal}x <Din v={g.valor} /></small> : null}
       </span>

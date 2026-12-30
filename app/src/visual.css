@@ -613,3 +613,6 @@ html { overscroll-behavior-y: none; }
 .mk-fundo > svg { transition: transform .15s; } .mk-fundo.vai > svg { transform: scale(1.25); }
 .mk-fundo.exc { background: #c62f3f; justify-content: flex-end; } .mk-fundo.mar { background: #15803d; }
 .mk-dica { margin: 0 0 12px; }
+
+/* valores ocultos: na linha deslizável só o canto do valor recebe o toque (LancRow.tsx, verValor) */
+.lanc .v.toca { pointer-events: auto; align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; margin: -12px -2px -12px -10px; padding: 12px 2px 12px 18px; }
