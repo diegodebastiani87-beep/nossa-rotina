@@ -18,9 +18,8 @@ import { QuemVe, SoEu } from './QuemVe';
 import { Agenda, type AbrirAgenda } from './Agenda';
 import type { CuidadoLancar } from './Lancar';
 import { corDa } from './LancRow';
-import { Mercado } from './Mercado';
 
-export type AbaDia = 'hoje' | 'agenda' | 'cuidados' | 'mercado';
+export type AbaDia = 'hoje' | 'agenda' | 'cuidados';
 type Aberto = { k: 'tarefa'; id?: string; semData?: boolean } | { k: 'cuidado'; id?: string } | { k: 'fiz'; id: string; revisar: boolean } | { k: 'historico'; id: string } | null;
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -30,8 +29,8 @@ function useTentar() {
   return async (f: () => Promise<void>) => { try { await f(); return true; } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); return false; } };
 }
 
-export function MeuDia({ aba, setAba, abrir, limparAbrir, lancar, lancarMercado, criarTarefaJa, aoFecharNovo }: {
-  aba: AbaDia; setAba: (a: AbaDia) => void; abrir: AbrirAgenda; limparAbrir: () => void; lancar: (c: CuidadoLancar) => void; lancarMercado: () => void;
+export function MeuDia({ aba, setAba, abrir, limparAbrir, lancar, criarTarefaJa, aoFecharNovo }: {
+  aba: AbaDia; setAba: (a: AbaDia) => void; abrir: AbrirAgenda; limparAbrir: () => void; lancar: (c: CuidadoLancar) => void;
   /** Aberto pelo widget: já abre a tarefa nova; ao salvar ou cancelar (tarefa ou compromisso), volta para a tela do celular. */
   criarTarefaJa?: boolean; aoFecharNovo?: (msg: string) => void;
 }) {
@@ -44,12 +43,11 @@ export function MeuDia({ aba, setAba, abrir, limparAbrir, lancar, lancarMercado,
   const tarefa = aberto?.k === 'tarefa' && aberto.id ? tarefas.find(t => t.id === aberto.id) : undefined;
   return (
     <>
-      <Seg valor={aba} onChange={setAba} opcoes={[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['cuidados', 'Tarefas'], ['mercado', 'Mercado']]} />
+      <Seg valor={aba} onChange={setAba} opcoes={[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['cuidados', 'Tarefas']]} />
       <div className="md-corpo">
         {aba === 'hoje' && <Hoje abrir={setAberto} />}
         {aba === 'agenda' && <Agenda abrir={abrir} limparAbrir={limparAbrir} abrirTarefa={id => setAberto({ k: 'tarefa', id })} aoFecharNovo={aoFecharNovo} />}
         {aba === 'cuidados' && <Cuidados abrir={setAberto} />}
-        {aba === 'mercado' && <Mercado lancar={lancarMercado} />}
       </div>
       {aberto?.k === 'tarefa' && (!aberto.id || tarefa) && <FormTarefa t={tarefa} semData={aberto.semData} fechar={fecharForm} rotina={() => setAberto({ k: 'cuidado' })} />}
       {aberto?.k === 'cuidado' && (!aberto.id || cuidado) && <FormCuidado c={cuidado} fechar={fecharForm} simples={() => setAberto({ k: 'tarefa', semData: true })} />}
