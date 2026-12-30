@@ -39,8 +39,8 @@ export const enderecoWidget = (token: string, quem: Pessoa) => `intent://widget#
 export function ligarWidgetSozinho(login: () => string | undefined, quem: Pessoa, abrir = (u: string) => { location.href = u; }) {
   try { if (sessionStorage.getItem(LIGAR) !== '1') return () => { /* nada a ligar */ }; } catch { return () => { /* sem armazenamento */ }; }
   const f = () => { const t = login(); if (!t) return; parar(); sessionStorage.removeItem(LIGAR); abrir(enderecoWidget(t, quem)); };
-  const parar = () => window.removeEventListener('click', f, true);
-  window.addEventListener('click', f, true);
+  const parar = () => window.removeEventListener('click', f, { capture: true });
+  window.addEventListener('click', f, { capture: true });
   return parar;
 }
 export function apkAntigo(quem: Pessoa) {
