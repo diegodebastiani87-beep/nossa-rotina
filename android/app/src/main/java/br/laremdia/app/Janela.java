@@ -33,6 +33,13 @@ abstract class Janela extends Activity {
 
     int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     @SuppressWarnings("deprecation") int cor(int id) { return getResources().getColor(id); }
+    /** Agrupador: o mesmo padrão do app (.ag-dia-t em visual.css). Tudo que separa grupos numa lista usa este. */
+    TextView agrupador(String nome, boolean hoje) {
+        TextView t = texto(nome.substring(0, 1).toUpperCase(new java.util.Locale("pt", "BR")) + nome.substring(1), 14, hoje ? R.color.w_roxo : R.color.w_texto, true);
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL); t.setMinHeight(dp(36)); t.setPadding(dp(12), dp(6), dp(12), dp(6)); t.setBackground(fundo(R.color.w_claro, 11));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, JUSTO); p.setMargins(0, dp(10), 0, dp(4)); t.setLayoutParams(p);
+        return t;
+    }
     TextView texto(String s, float tam, int cor, boolean forte) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(tam); t.setTextColor(cor(cor)); if (forte) t.setTypeface(Typeface.DEFAULT_BOLD);

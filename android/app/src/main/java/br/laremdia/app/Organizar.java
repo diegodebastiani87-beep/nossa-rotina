@@ -47,7 +47,7 @@ public class Organizar extends Janela {
         for (Casa.Item i : Casa.itens(this, false)) falta.addView(linha(i));
         List<Casa.Item> p = Casa.itens(this, true);
         if (falta.getChildCount() == 0) falta.addView(texto(p.isEmpty() ? "Lista vazia." : "Tudo no carrinho.", 15, R.color.w_fraco, false));
-        if (!p.isEmpty()) { TextView t = texto("No carrinho (" + p.size() + ")", 14, R.color.w_fraco, true); t.setPadding(0, dp(14), 0, dp(4)); pegos.addView(t); }
+        if (!p.isEmpty()) pegos.addView(agrupador("No carrinho (" + p.size() + ")", false));
         for (Casa.Item i : p) pegos.addView(linha(i));
     }
 

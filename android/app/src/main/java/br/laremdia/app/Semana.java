@@ -35,7 +35,7 @@ public class Semana extends Janela {
         l.removeAllViews();
         String antes = "";
         for (Casa.NoDia d : Casa.semana(this)) {
-            if (!d.data.equals(antes)) { TextView t = texto(rotulo(d.data), 13, R.color.w_roxo, true); t.setPadding(dp(8), dp(12), 0, dp(2)); l.addView(t); antes = d.data; }
+            if (!d.data.equals(antes)) { l.addView(agrupador(rotulo(d.data), d.data.equals(Casa.dia(0)))); antes = d.data; }
             boolean perto = d.perto();
             LinearLayout x = new LinearLayout(this); x.setGravity(Gravity.CENTER_VERTICAL); x.setMinimumHeight(dp(44)); x.setPadding(dp(8), 0, dp(8), 0);
             if (perto) x.setBackground(fundo(R.color.w_alerta, 10));
