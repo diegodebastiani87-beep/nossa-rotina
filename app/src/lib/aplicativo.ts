@@ -5,7 +5,7 @@ import type { Pessoa } from '../types';
 //   1. o aplicativo abre em …/v2/?apk=N, com o número da versão dele (Site.java)
 //   2. depois que o APK novo estiver publicado, APK_NECESSARIO passa a ser esse N. 0 = nada a pedir.
 // É por pessoa: quem testa primeiro recebe o pedido antes.
-export const APK_NECESSARIO: Record<Pessoa, number> = { Diego: 11, Eliane: 10 };
+export const APK_NECESSARIO: Record<Pessoa, number> = { Diego: 11, Eliane: 11 };
 export const LINK_APK = 'https://diegodebastiani87-beep.github.io/nossa-rotina/apk/lar-em-dia.apk';
 /** Primeira versão do aplicativo com o widget "Mercado e dia" (conferir o número quando o APK for publicado). */
 export const APK_WIDGET = 9;
