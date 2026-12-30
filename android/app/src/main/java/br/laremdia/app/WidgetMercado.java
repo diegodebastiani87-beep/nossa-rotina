@@ -79,7 +79,8 @@ public class WidgetMercado extends AppWidgetProvider {
             v.setInt(LINHA[k], "setBackgroundResource", perto ? R.drawable.w_perto : 0);
             v.setTextColor(HORA[k], cor(ctx, perto ? R.color.w_ambar : R.color.w_roxo)); v.setTextColor(QUEM[k], cor(ctx, perto ? R.color.w_ambar : R.color.w_fraco));
         }
-        v.setTextViewText(R.id.hoje, total == 0 ? "Hoje: nada marcado" : total > LINHA.length ? "Hoje (" + total + ")" : "Hoje");
+        v.setTextViewText(R.id.hoje, (total == 0 ? "Nada hoje" : total + " hoje") + " · Ver mais ›");
+        v.setViewVisibility(R.id.dia, total == 0 ? View.GONE : View.VISIBLE);
         v.setOnClickPendingIntent(R.id.dia, site(ctx, "#agenda"));
         v.setOnClickPendingIntent(R.id.mais, janela(ctx, Semana.class));
         v.setOnClickPendingIntent(R.id.novo, janela(ctx, Novo.class));
