@@ -144,7 +144,7 @@ public class Organizar extends Janela {
     private void focar(String foco) {
         if (foco == null) return;
         View l = raiz.findViewWithTag(foco); // a linha inteira; o campo do nome está dentro dela
-        EditText e = NOVO.equals(foco) ? novo : l == null ? null : (EditText) l.findViewById(R.id.nome);
+        EditText e = NOVO.equals(foco) ? novo : l == null ? null : (EditText) l.findViewById(R.id.campo_nome);
         if (e == null) return;
         e.requestFocus(); e.setSelection(e.getText().length());
         e.postDelayed(() -> { teclado(true); rolar(e == novo ? linhaNova : e); }, 150);
@@ -221,7 +221,7 @@ public class Organizar extends Janela {
         c.setContentDescription((i.ok ? "Desmarcar " : "Marcar ") + i.n);
         l.addView(c, new LinearLayout.LayoutParams(dp(36), dp(46)));
         LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setGravity(Gravity.CENTER_VERTICAL); t.setMinimumHeight(dp(46));
-        EditText n = campo(i.n); n.setId(R.id.nome); n.setTag(i.id); n.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); n.setContentDescription("Nome: " + i.n); if (i.ok) n.setTextColor(cor(R.color.w_fraco));
+        EditText n = campo(i.n); n.setId(R.id.campo_nome); n.setTag(i.id); n.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); n.setContentDescription("Nome: " + i.n); if (i.ok) n.setTextColor(cor(R.color.w_fraco));
         n.setOnFocusChangeListener((v, tem) -> { if (!tem) renomear(i.id, n); });
         n.setOnEditorActionListener((v, a, e) -> { novo.requestFocus(); montar(); rolar(linhaNova); return true; });
         if (!i.obs.isEmpty()) { n.setMinHeight(0); t.setPadding(0, dp(6), 0, dp(6)); }

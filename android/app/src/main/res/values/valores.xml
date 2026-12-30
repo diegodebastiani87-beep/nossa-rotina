@@ -16,4 +16,5 @@
     <color name="cor_barra">#4f46e5</color>
     <color name="cor_fundo">#f2f3f7</color>
     <color name="cor_icone">#4f46e5</color>
+    <item name="campo_nome" type="id" />
 </resources>
