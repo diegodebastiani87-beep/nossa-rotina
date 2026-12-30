@@ -18,7 +18,7 @@ import { Icone, Rot } from '../ui/icones';
 import { QuemVe, SoEu } from './QuemVe';
 
 /** O que abrir ao chegar pela notificação: resumo da semana/dia ou um compromisso. */
-export type AbrirAgenda = { resumo: 'semana' | 'dia'; data: string } | { ver: string } | null;
+export type AbrirAgenda = { resumo: 'semana' | 'dia'; data: string } | { ver: string } | { novo: true } | null;
 
 const corPessoa = (p: string) => (p === 'Diego' ? 'd' : p === 'Eliane' ? 'e' : 'o');
 
@@ -64,7 +64,7 @@ function ItemTarefa({ t, onClick }: { t: Tarefa; onClick: () => void }) {
   );
 }
 
-export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda; limparAbrir: () => void; abrirTarefa: (id: string) => void }) {
+export function Agenda({ abrir, limparAbrir, abrirTarefa, aoFecharNovo }: { abrir: AbrirAgenda; limparAbrir: () => void; abrirTarefa: (id: string) => void; aoFecharNovo?: (msg: string) => void }) {
   const { compromissos, carregada } = useAgenda();
   const { tarefas } = useDia();
   const { hoje } = useCasa();
@@ -79,6 +79,7 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
   useEffect(() => {
     if (!abrir) return;
     if ('resumo' in abrir) setResumo({ tipo: abrir.resumo, data: abrir.data });
+    else if ('novo' in abrir) setForm({});
     else setVer(abrir.ver);
     limparAbrir();
   }, [abrir, limparAbrir]);
@@ -119,7 +120,7 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
           </div>
         )) : <div className="card"><div className="vazio">{aba === 'proximos' ? 'Nenhum compromisso marcado. Toque em "Novo compromisso".' : 'Nada por aqui ainda.'}</div></div>}
 
-      {form && <FormComp c={form.c} fechar={() => setForm(null)} />}
+      {form && <FormComp c={form.c} fechar={msg => { setForm(null); aoFecharNovo?.(msg ?? ''); }} />}
       {aberto && <Detalhe c={aberto} fechar={() => setVer(null)} editar={() => { setVer(null); setForm({ c: aberto }); }} remarcar={() => { setVer(null); setRemarcar(aberto); }} />}
       {remarcar && <Remarcar c={remarcar} fechar={() => setRemarcar(null)} />}
       {resumo && <Resumo tipo={resumo.tipo} data={resumo.data} fechar={() => setResumo(null)} abrirComp={id => { setResumo(null); setVer(id); }} />}
@@ -128,7 +129,7 @@ export function Agenda({ abrir, limparAbrir, abrirTarefa }: { abrir: AbrirAgenda
 }
 
 // ===== novo / editar =====
-function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
+function FormComp({ c, fechar }: { c?: Compromisso; fechar: (msg?: string) => void }) {
   const { familia } = useAgenda();
   const { uid } = useDia();
   const { quem } = usePrefs();
@@ -177,13 +178,13 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
         await editarCompromisso(uid, c, d, quem);
         toast('Compromisso atualizado');
       } else { await criarCompromisso(uid, d, quem); toast('Compromisso marcado. ' + (vis === 'eu' ? 'Só você vê.' : (quem === 'Diego' ? 'Eliane' : 'Diego') + ' já vê.')); }
-      fechar();
+      fechar('Compromisso marcado');
     } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
     finally { setSalvando(false); }
   };
 
   return (
-    <Sheet onClose={fechar} titulo={c ? 'Editar compromisso' : 'Novo compromisso'}>
+    <Sheet onClose={() => fechar()} titulo={c ? 'Editar compromisso' : 'Novo compromisso'}>
       <h3>{c ? 'Editar compromisso' : 'Novo compromisso'}</h3>
       <div className="sec"><label className="l" htmlFor="agT">O que é</label>
         <input id="agT" className="inp" placeholder="Ex.: Pediatra, reunião da escola, vacina" value={titulo} onChange={e => setTitulo(e.target.value)} autoFocus={!c} /></div>
@@ -208,7 +209,7 @@ function FormComp({ c, fechar }: { c?: Compromisso; fechar: () => void }) {
       <div className="sec"><label className="l" htmlFor="agO">Observação (opcional)</label>
         <input id="agO" className="inp" placeholder="Ex.: levar a carteirinha" value={obs} onChange={e => setObs(e.target.value)} /></div>
       <div className="acts2">
-        <button className="btn sec2" onClick={fechar}>Cancelar</button>
+        <button className="btn sec2" onClick={() => fechar()}>Cancelar</button>
         <button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button>
       </div>
     </Sheet>

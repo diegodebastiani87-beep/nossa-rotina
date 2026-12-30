@@ -7,6 +7,7 @@ import { varsCartao, Icone, IconeCategoria } from '../ui/icones';
 import { corDa, LancSwipe } from './LancRow';
 import { AgendaInicio } from './AgendaInicio';
 import { ParaLancar } from './ParaLancar';
+import { MercadoInicio } from './Mercado';
 import type { DadosBanco } from '../lib/aviso-banco';
 
 
@@ -109,6 +110,7 @@ export function Inicio({ mes, setMes, ir, abrirFatura, lancarCompra }: {
       <div className="home-a">
         {/* agenda: hoje, resto da semana e frase do dia */}
         <AgendaInicio hoje={hoje} irAgenda={() => ir('agenda-lista')} irDia={() => ir('meu-dia')} />
+        <MercadoInicio abrir={() => ir('mercado')} />
         <ParaLancar lancar={lancarCompra} />
 
         {/* resumo do mês */}

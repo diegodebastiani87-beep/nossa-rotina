@@ -5,6 +5,7 @@ import { CARTOES_PADRAO, CATEGORIAS_PADRAO, cartoesDe, categoriasDe } from './pa
 import type { Cartao, Categoria, Gasto, NovoGasto } from '../types';
 import { montarEstabelecimentos, type Estabelecimento } from '../lib/consultas';
 import { mesFaturaPadrao } from '../lib/fatura';
+import { lerMercado, type ItemMercado, type Usos } from '../lib/mercado';
 
 export interface Apelido { nome: string; original: string }
 export type Status = 'conectando' | 'online' | 'offline' | 'erro';
@@ -19,6 +20,9 @@ interface Casa {
   estabelecimentos: Map<string, Estabelecimento>;
   /** Nome que chega no aviso do banco (chaveApelido) → nome que a família usa. Ex.: zpsantos → Santos Sistemas de Segurança. */
   apelidos: Record<string, Apelido>;
+  /** Lista de mercado, em ordem, e o que a casa já comprou (sugestões). */
+  mercado: ItemMercado[];
+  mercadoUsos: Usos;
   hoje: Date;
   /** Fatura "da vez" (índice de mês), regra do app original. */
   faturaAtual: number;
@@ -32,6 +36,8 @@ export function CasaProvider({ children }: { children: ReactNode }) {
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [apelidos, setApelidos] = useState<Record<string, Apelido>>({});
+  const [mercado, setMercado] = useState<ItemMercado[]>([]);
+  const [mercadoUsos, setMercadoUsos] = useState<Usos>({});
   const [status, setStatus] = useState<Status>('conectando');
   const [erro, setErro] = useState<string>();
   const [carregado, setCarregado] = useState(false);
@@ -49,6 +55,8 @@ export function CasaProvider({ children }: { children: ReactNode }) {
     const u1 = onSnapshot(refCasa(), async snap => {
       const d = snap.data();
       setApelidos((d?.apelidos as Record<string, Apelido> | undefined) ?? {});
+      setMercado(lerMercado(d?.mercado));
+      setMercadoUsos((d?.mercadoUsos as Usos | undefined) ?? {});
       if (!snap.exists() || !d?.categorias || !d?.cartoes) {
         // mesmo comportamento do app original: cria os padrões só se faltarem
         if (!snap.metadata.fromCache) await setDoc(refCasa(), { ...(d?.categorias ? {} : { categorias: CATEGORIAS_PADRAO }), ...(d?.cartoes ? {} : { cartoes: CARTOES_PADRAO }) }, { merge: true });
@@ -67,10 +75,10 @@ export function CasaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const valor = useMemo<Casa>(() => ({
-    carregado, status, erro, categorias, cartoes, gastos, hoje, apelidos,
+    carregado, status, erro, categorias, cartoes, gastos, hoje, apelidos, mercado, mercadoUsos,
     estabelecimentos: montarEstabelecimentos(gastos),
     faturaAtual: mesFaturaPadrao(hoje, cartoes)
-  }), [carregado, status, erro, categorias, cartoes, gastos, hoje, apelidos]);
+  }), [carregado, status, erro, categorias, cartoes, gastos, hoje, apelidos, mercado, mercadoUsos]);
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

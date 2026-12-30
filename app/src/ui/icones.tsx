@@ -44,6 +44,7 @@ const P: Record<string, ReactNode> = {
   camisa: <path d="M8 3.5 3 6.5l2 4 2-1V20.5h10V9.5l2 1 2-4-5-3a4 4 0 0 1-8 0z" />,
   pessoa: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>,
   presente: <><rect x="3" y="8" width="18" height="4.5" rx="1" /><path d="M5 12.5V21h14v-8.5M12 8v13" /><path d="M12 8C9 8 7 7 7.5 5s3.5-1.5 4.5 3c1-4.5 4-5 4.5-3S15 8 12 8z" /></>,
+  alca: <path d="M5 9h14M5 15h14" />,
   pontos: <><circle cx="5.5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="18.5" cy="12" r="1.3" /></>,
   pix: <><path d="M12 3.5 20.5 12 12 20.5 3.5 12z" /><path d="M8.5 9.5 12 13l3.5-3.5" /></>,
   banco: <><path d="M3 9.5 12 4l9 5.5" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18" /></>,

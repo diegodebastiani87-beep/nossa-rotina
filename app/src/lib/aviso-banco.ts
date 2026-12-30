@@ -64,6 +64,13 @@ export function pedeFechar(hash: string): boolean {
   return q.get('fechar') === '1' || q.has('v');
 }
 
+/** Veio do aviso do banco ou do widget: o app vai para o fundo e volta para onde a pessoa estava (se o Android não deixar, fica no Início). */
+export function fecharApp(msg: string) {
+  const voltar = location.href.split('#')[0] + '#inicio';
+  location.hash = 'inicio';
+  setTimeout(() => { location.href = enderecoFechar(msg, voltar); }, 60);
+}
+
 /** Pede ao app Android para ir para o fundo (FecharApp.java); se não houver app, volta ao Início. */
 export function enderecoFechar(msg: string, voltar: string): string {
   return 'intent://fechar?m=' + encodeURIComponent(msg) + '#Intent;scheme=laremdia;package=br.laremdia.app;S.browser_fallback_url=' + encodeURIComponent(voltar) + ';end';

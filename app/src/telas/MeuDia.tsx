@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { mudarStatus, useAgenda } from '../data/agenda';
 import {
   adiarCuidado, concluirTarefa, criarCuidado, criarTarefa, editarCuidado, editarTarefa, excluirCuidado, excluirRegistros, excluirTarefa,
@@ -18,8 +18,9 @@ import { QuemVe, SoEu } from './QuemVe';
 import { Agenda, type AbrirAgenda } from './Agenda';
 import type { CuidadoLancar } from './Lancar';
 import { corDa } from './LancRow';
+import { Mercado } from './Mercado';
 
-export type AbaDia = 'hoje' | 'agenda' | 'cuidados';
+export type AbaDia = 'hoje' | 'agenda' | 'cuidados' | 'mercado';
 type Aberto = { k: 'tarefa'; id?: string; semData?: boolean } | { k: 'cuidado'; id?: string } | { k: 'fiz'; id: string; revisar: boolean } | { k: 'historico'; id: string } | null;
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -29,24 +30,29 @@ function useTentar() {
   return async (f: () => Promise<void>) => { try { await f(); return true; } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); return false; } };
 }
 
-export function MeuDia({ aba, setAba, abrir, limparAbrir, lancar }: {
-  aba: AbaDia; setAba: (a: AbaDia) => void; abrir: AbrirAgenda; limparAbrir: () => void; lancar: (c: CuidadoLancar) => void;
+export function MeuDia({ aba, setAba, abrir, limparAbrir, lancar, lancarMercado, criarTarefaJa, aoFecharNovo }: {
+  aba: AbaDia; setAba: (a: AbaDia) => void; abrir: AbrirAgenda; limparAbrir: () => void; lancar: (c: CuidadoLancar) => void; lancarMercado: () => void;
+  /** Aberto pelo widget: já abre a tarefa nova; ao salvar ou cancelar (tarefa ou compromisso), volta para a tela do celular. */
+  criarTarefaJa?: boolean; aoFecharNovo?: (msg: string) => void;
 }) {
   const { tarefas, cuidados } = useDia();
   const [aberto, setAberto] = useState<Aberto>(null);
+  useEffect(() => { if (criarTarefaJa) setAberto({ k: 'tarefa' }); }, [criarTarefaJa]);
   const fechar = () => setAberto(null);
+  const fecharForm = (msg?: string) => { fechar(); aoFecharNovo?.(msg ?? ''); };
   const cuidado = aberto && aberto.k !== 'tarefa' && aberto.id ? cuidados.find(c => c.id === aberto.id) : undefined;
   const tarefa = aberto?.k === 'tarefa' && aberto.id ? tarefas.find(t => t.id === aberto.id) : undefined;
   return (
     <>
-      <Seg valor={aba} onChange={setAba} opcoes={[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['cuidados', 'Tarefas']]} />
+      <Seg valor={aba} onChange={setAba} opcoes={[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['cuidados', 'Tarefas'], ['mercado', 'Mercado']]} />
       <div className="md-corpo">
         {aba === 'hoje' && <Hoje abrir={setAberto} />}
-        {aba === 'agenda' && <Agenda abrir={abrir} limparAbrir={limparAbrir} abrirTarefa={id => setAberto({ k: 'tarefa', id })} />}
+        {aba === 'agenda' && <Agenda abrir={abrir} limparAbrir={limparAbrir} abrirTarefa={id => setAberto({ k: 'tarefa', id })} aoFecharNovo={aoFecharNovo} />}
         {aba === 'cuidados' && <Cuidados abrir={setAberto} />}
+        {aba === 'mercado' && <Mercado lancar={lancarMercado} />}
       </div>
-      {aberto?.k === 'tarefa' && (!aberto.id || tarefa) && <FormTarefa t={tarefa} semData={aberto.semData} fechar={fechar} rotina={() => setAberto({ k: 'cuidado' })} />}
-      {aberto?.k === 'cuidado' && (!aberto.id || cuidado) && <FormCuidado c={cuidado} fechar={fechar} simples={() => setAberto({ k: 'tarefa', semData: true })} />}
+      {aberto?.k === 'tarefa' && (!aberto.id || tarefa) && <FormTarefa t={tarefa} semData={aberto.semData} fechar={fecharForm} rotina={() => setAberto({ k: 'cuidado' })} />}
+      {aberto?.k === 'cuidado' && (!aberto.id || cuidado) && <FormCuidado c={cuidado} fechar={fecharForm} simples={() => setAberto({ k: 'tarefa', semData: true })} />}
       {aberto?.k === 'fiz' && cuidado && <Fiz c={cuidado} revisar={aberto.revisar} fechar={fechar} lancar={lancar} />}
       {aberto?.k === 'historico' && cuidado && <Historico c={cuidado} fechar={fechar} lancar={lancar}
         editar={() => setAberto({ k: 'cuidado', id: cuidado.id })} fiz={() => setAberto({ k: 'fiz', id: cuidado.id, revisar: false })} />}
@@ -218,7 +224,7 @@ function Tipo({ rotina, trocar }: { rotina: boolean; trocar: () => void }) {
 }
 
 // ===== tarefa =====
-function FormTarefa({ t, semData, fechar, rotina }: { t?: Tarefa; semData?: boolean; fechar: () => void; rotina: () => void }) {
+function FormTarefa({ t, semData, fechar, rotina }: { t?: Tarefa; semData?: boolean; fechar: (msg?: string) => void; rotina: () => void }) {
   const { uid } = useDia();
   const { quem } = usePrefs();
   const { hoje } = useCasa();
@@ -242,11 +248,11 @@ function FormTarefa({ t, semData, fechar, rotina }: { t?: Tarefa; semData?: bool
       else { const u = await criarTarefa(uid, d, quem); toast(sem ? 'Tarefa criada. Aparece todo dia até fazer.' : 'Tarefa criada e na Agenda', u); }
     });
     setSalvando(false);
-    if (ok) fechar();
+    if (ok) fechar('Tarefa criada');
   };
   const excluir = () => { fechar(); void tentar(async () => { const u = await excluirTarefa(uid, t!); toast('Tarefa excluída', u); }); };
   return (
-    <Sheet onClose={fechar} titulo={t ? 'Editar tarefa' : 'Nova tarefa'}>
+    <Sheet onClose={() => fechar()} titulo={t ? 'Editar tarefa' : 'Nova tarefa'}>
       <h3>{t ? 'Editar tarefa' : 'Nova tarefa'}</h3>
       <div className="form-ed">
         {!t && <Tipo rotina={false} trocar={rotina} />}
@@ -261,7 +267,7 @@ function FormTarefa({ t, semData, fechar, rotina }: { t?: Tarefa; semData?: bool
           {repete && data && <div className="note" style={{ marginTop: 6 }}>Quando marcar como feita, volta em <b>{fmtData(proximaRepeticao({ data, repete, ancora: t && t.data === data ? t.ancora : data }, h))}</b>.</div>}</div></>}
         <QuemVe vis={vis} set={setVis} criadoPor={t?.criadoPor} />
       </div>
-      <div className="acts2"><button className="btn sec2" onClick={fechar}>Cancelar</button><button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button></div>
+      <div className="acts2"><button className="btn sec2" onClick={() => fechar()}>Cancelar</button><button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button></div>
       {t && <button className="btn dan" style={{ marginTop: 8 }} onClick={excluir}><Rot ic="lixeira">Excluir</Rot></button>}
     </Sheet>
   );
@@ -269,7 +275,7 @@ function FormTarefa({ t, semData, fechar, rotina }: { t?: Tarefa; semData?: bool
 
 // ===== cuidado: novo / editar =====
 const NOVA_CAT = '\u0000nova', NOVA_SUB = '\u0000sub';
-function FormCuidado({ c, fechar, simples }: { c?: Cuidado; fechar: () => void; simples: () => void }) {
+function FormCuidado({ c, fechar, simples }: { c?: Cuidado; fechar: (msg?: string) => void; simples: () => void }) {
   const { uid, registros } = useDia();
   const { categorias, hoje } = useCasa();
   const { quem } = usePrefs();
@@ -307,11 +313,11 @@ function FormCuidado({ c, fechar, simples }: { c?: Cuidado; fechar: () => void; 
       else { const u = await criarCuidado(uid, d, jaFez === 's' ? ultima : '', quem); toast(proxima ? `Rotina criada. Próximo: ${fmtData(proxima)}` : 'Rotina criada. Aparece todo dia até fazer.', u); }
     });
     setSalvando(false);
-    if (ok) fechar();
+    if (ok) fechar('Rotina criada');
   };
   const excluir = () => { fechar(); void tentar(async () => { const u = await excluirCuidado(uid, c!, registros); toast('Rotina e histórico excluídos. As despesas continuam em Gastos.', u); }); };
   return (
-    <Sheet onClose={fechar} titulo={c ? 'Editar rotina' : 'Nova tarefa'}>
+    <Sheet onClose={() => fechar()} titulo={c ? 'Editar rotina' : 'Nova tarefa'}>
       <h3>{c ? 'Editar rotina' : 'Nova tarefa'}</h3>
       <div className="form-ed">
         {!c && <Tipo rotina trocar={simples} />}
@@ -332,7 +338,7 @@ function FormCuidado({ c, fechar, simples }: { c?: Cuidado; fechar: () => void; 
         <QuemVe vis={vis} set={setVis} criadoPor={c?.criadoPor} />
         {proxima && <div className="note">Próximo: <b>{fmtData(proxima)}</b></div>}
       </div>
-      <div className="acts2"><button className="btn sec2" onClick={fechar}>Cancelar</button><button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button></div>
+      <div className="acts2"><button className="btn sec2" onClick={() => fechar()}>Cancelar</button><button className="btn" disabled={salvando} onClick={() => void salvar()}><Rot ic="check">{salvando ? 'Salvando…' : 'Salvar'}</Rot></button></div>
       {c && <button className="btn dan" style={{ marginTop: 8 }} onClick={excluir}><Rot ic="lixeira">Excluir rotina</Rot></button>}
     </Sheet>
   );

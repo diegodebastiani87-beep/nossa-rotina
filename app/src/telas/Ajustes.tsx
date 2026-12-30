@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import { salvarApelido, salvarCartoes, salvarCategorias, useCasa } from '../data/store';
 import { refCasa } from '../data/firebase';
-import { useAuth } from '../data/auth';
+import { auth, useAuth } from '../data/auth';
+import { enderecoWidget, temWidget } from '../lib/aplicativo';
 import { CORES_SUGERIDAS } from '../data/padroes';
 import type { Cartao, Categoria } from '../types';
 import { Seg, useToast } from '../ui/base';
@@ -120,6 +121,12 @@ function Conta() {
         <p className="note">No app Android, quando o banco ou a carteira do Google avisarem uma compra, aparece "Lançar R$ X?" e o lançamento já abre preenchido.</p>
         <p className="note"><b>Para ativar:</b> segure o dedo no ícone do Lar em Dia na tela do celular e toque em <b>Avisos do banco</b>.</p>
         <a className="btn sec2" href={'intent://avisos#Intent;scheme=laremdia;package=br.laremdia.app;S.browser_fallback_url=' + encodeURIComponent(location.href.split('#')[0] + '#ajustes') + ';end'}><Rot ic="sino">Tentar abrir os avisos do banco</Rot></a>
+      </div>}
+      {temWidget() && auth.currentUser?.refreshToken && <div className="card">
+        <h2>Widget do mercado</h2>
+        <p className="note">Lista de mercado, compromissos e botão para incluir gasto, compromisso ou tarefa, na tela do celular. Ele se liga sozinho quando você abre o app; se não aparecer nada nele, toque no botão.</p>
+        <p className="note">O acesso fica guardado só neste celular e sai dele quando você tira o widget da tela.</p>
+        <button className="btn sec2" onClick={() => { const t = auth.currentUser?.refreshToken; if (t) location.href = enderecoWidget(t, pessoa); }}><Rot ic="carrinho">Ligar o widget</Rot></button>
       </div>}
       <NomesLembrados />
       <div className="card">

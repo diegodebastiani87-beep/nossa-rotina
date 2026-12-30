@@ -6,23 +6,30 @@ import { calcularMesFatura, dividirEmParcelas, gerarParcelas } from '../lib/fatu
 import { buscarDuplicata, buscarSugestoes, momento, normalizarChave, parcelasPorMes, type Estabelecimento } from '../lib/consultas';
 import { acharCuidado, custosDe, somaCustos, type Unidade } from '../lib/dia';
 import { ehReembolso, FORMAS_PAGAMENTO, PESSOAS, type FormaPagamento, type Gasto, type Pessoa } from '../types';
+import { plural } from '../lib/mercado';
+import { prepararConclusao } from '../data/mercado';
+import { useConcluirMercado } from './Mercado';
 import { Seg, useToast } from '../ui/base';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { GraficoParcelas } from './Parcelas';
 import { usePrefs } from '../data/preferencias';
 import { CartaoMini } from '../ui/cartao';
-import { acharApelido, cartaoDoAviso, chaveApelido, enderecoFechar, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
+import { acharApelido, cartaoDoAviso, chaveApelido, fecharApp, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
 
 export type PresetLancar = 'parcelado' | 'estorno' | null;
 
 /** Despesa aberta a partir de um cuidado: ele é registrado junto, quando a despesa é salva. */
 export interface CuidadoLancar { id: string; data: string; cada: number; un: Unidade }
 
-export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false, cuidado, aoConcluirCuidado }: {
+export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false, cuidado, aoConcluirCuidado, mercado = false, aoConcluirMercado }: {
   /** Pode devolver como voltar atrás, para o "Desfazer" do aviso. */
   aoSalvar: () => void | (() => void); preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean; cuidado?: CuidadoLancar; aoConcluirCuidado?: () => void;
+  /** Compra da lista de mercado: a lista é concluída junto, quando a despesa é salva. */
+  mercado?: boolean; aoConcluirMercado?: () => void;
 }) {
-  const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos, carregado } = useCasa();
+  const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos, carregado, mercado: lista, mercadoUsos } = useCasa();
+  const pegos = mercado ? lista.filter(i => i.ok).length : 0;
+  const concluirMercado = useConcluirMercado();
   const toast = useToast();
   const prefs = usePrefs();
   const dia = useDia();
@@ -63,7 +70,15 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   // "Quem gastou" vem marcado com quem está usando o app (com o login Google, será o dono da conta).
   // Dá para trocar no lançamento; depois de salvar volta para quem está usando.
   useEffect(() => { setQuem(prefs.quem); }, [prefs.quem]);
-  useEffect(() => { if (!categoria && categorias.length) setCategoria(categorias[0].nome); }, [categorias, categoria]);
+  useEffect(() => { if (categorias.length) setCategoria(atual => atual || categorias[0].nome); }, [categorias, categoria]);
+  // compra do mercado: já vem em Supermercado (espera as categorias carregarem, para quando o widget abre o app do zero; depois da escolha padrão acima, para valer esta)
+  const mercadoAplicado = useRef(false);
+  useEffect(() => {
+    if (!mercado || mercadoAplicado.current || !categorias.length) return;
+    mercadoAplicado.current = true;
+    const m = categorias.find(x => x.subs.includes('Supermercado')) ?? categorias.find(x => /^alimenta/i.test(x.nome));
+    if (m) { catManual.current = true; setCategoria(m.nome); setSub(m.subs.includes('Supermercado') ? 'Supermercado' : ''); }
+  }, [mercado, categorias]);
   useEffect(() => { if (cartoes.length) setCartao(atual => cartoes.some(c => c.nome === atual) ? atual : cartoes[0].nome); }, [cartoes, cartao]);
 
   const cred = pag === 'Cartão Crédito';
@@ -143,6 +158,11 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
   };
 
+  const semLancar = async () => {
+    try { const desfazer = await concluirMercado(); if (fecharAoSalvar) return fecharApp('Compra concluída'); aoConcluirMercado?.(); toast('Compra concluída', desfazer); }
+    catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
+  };
+
   const salvar = async (forcar = false) => {
     if (!desc.trim()) return toast('Informe o local.');
     if (!(total > 0)) return toast('Informe o valor.');
@@ -161,7 +181,9 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
       // cuidado e despesa entram no mesmo lote: ou grava os dois, ou nenhum
       const alvo = cui ?? (ligar ? achado : undefined);
       const j = alvo && prepararRegistro(dia.uid, alvo, cui ? cuidado : { data, cada: alvo.cada, un: alvo.un }, dia.registros, prefs.quem);
-      const desfazer = await adicionarGastos(j ? novos.map(x => ({ ...x, registro: j.registro })) : novos, j);
+      // a lista de mercado também entra no lote: sai do carrinho só se a despesa for gravada
+      const m = pegos ? prepararConclusao(lista, mercadoUsos) : undefined;
+      const desfazer = await adicionarGastos(j ? novos.map(x => ({ ...x, registro: j.registro })) : novos, { faz: b => { j?.faz(b); m?.faz(b); }, desfaz: b => { j?.desfaz(b); m?.desfaz(b); } });
       if (aviso && doAviso) lembrarNome(aviso.local, desc.trim());
       const outro = quem === 'Diego' ? 'Eliane' : 'Diego';
       const semNet = navigator.onLine === false;
@@ -176,13 +198,8 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
         setQuem(quem); setSub(sub); setVerObs(true); window.scrollTo({ top: 0 });
         return;
       }
-      if (fecharAoSalvar) {
-        // veio do aviso do banco ou do widget: o app vai para o fundo e volta para onde a pessoa estava
-        // (se o Android não deixar, fica no Início com a confirmação na tela)
-        const voltar = location.href.split('#')[0] + '#inicio';
-        location.hash = 'inicio';
-        setTimeout(() => { location.href = enderecoFechar(msg, voltar); }, 60);
-      }
+      if (mercado && !fecharAoSalvar) return aoConcluirMercado?.();
+      if (fecharAoSalvar) fecharApp(msg);
     } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
     finally { setSalvando(false); }
   };
@@ -200,6 +217,9 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
         {cui.vis === 'eu' && <small style={{ display: 'block', marginTop: 4 }}>A tarefa é só sua, mas a despesa aparece em Gastos para {prefs.quem === 'Diego' ? 'Eliane' : 'Diego'}: local, valor, categoria e detalhes.</small>}
         <button type="button" className="linkbtn" onClick={() => { if (regDoDia) concluirCuidado(); else void semCusto(); }}>{regDoDia ? 'Concluir sem outro custo' : 'Não teve custo, só registrar'}</button>
       </span></div>}
+      {pegos > 0 && <div className="aviso-banco md-cuidado"><Icone nome="carrinho" tam={18} /><span>
+        <b>Compra do mercado</b>, {plural(pegos)} no carrinho. A lista é concluída quando você salvar a despesa.
+        <br /><button type="button" className="linkbtn" onClick={() => void semLancar()}>Concluir sem lançar o gasto</button></span></div>}
       {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}
       <div className="sec">
         <div className="sec-t"><span className="n">1</span>Quem gastou</div>
