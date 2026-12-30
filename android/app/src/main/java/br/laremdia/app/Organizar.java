@@ -41,7 +41,7 @@ public class Organizar extends Janela {
         falta = new LinearLayout(this); falta.setOrientation(LinearLayout.VERTICAL);
         pegos = new LinearLayout(this); pegos.setOrientation(LinearLayout.VERTICAL);
         dentro.addView(falta); dentro.addView(pegos); rolo.addView(dentro); raiz.addView(rolo);
-        TextView dica = texto("Arraste o item: → exclui, ← marca", 12, R.color.w_fraco, false); dica.setGravity(Gravity.CENTER); dica.setPadding(0, dp(8), 0, 0); raiz.addView(dica);
+        TextView dica = texto("Deslize o item: → marca, ← exclui", 12, R.color.w_fraco, false); dica.setGravity(Gravity.CENTER); dica.setPadding(0, dp(8), 0, 0); raiz.addView(dica);
         desfazer = new LinearLayout(this); desfazer.setGravity(Gravity.CENTER_VERTICAL); desfazer.setPadding(dp(14), 0, 0, 0); desfazer.setBackground(fundo(R.color.w_claro, 12)); desfazer.setVisibility(View.GONE);
         LinearLayout.LayoutParams pd = new LinearLayout.LayoutParams(CHEIO, JUSTO); pd.topMargin = dp(8); raiz.addView(desfazer, pd);
         montar();
@@ -65,7 +65,7 @@ public class Organizar extends Janela {
         desfazer.setVisibility(View.VISIBLE);
     }
 
-    /** Arrastar a linha para o lado: → exclui, ← marca ou desmarca. Vale ao soltar; se não chegou no ponto, volta. */
+    /** Arrastar a linha para o lado: → marca ou desmarca, ← exclui. Vale ao soltar; se não chegou no ponto, volta. */
     private final class Lado extends FrameLayout {
         private final TextView rotulo; private final Casa.Item item; private final int folga = ViewConfiguration.get(Organizar.this).getScaledTouchSlop();
         private View frente; private float x0, y0; private boolean lado;
@@ -90,11 +90,11 @@ public class Organizar extends Janela {
                 case MotionEvent.ACTION_MOVE:
                     if (!virou(e)) return true;
                     frente.setTranslationX(dx); rotulo.setVisibility(dx == 0 ? INVISIBLE : VISIBLE);
-                    rotulo.setText(dx > 0 ? "Excluir" : item.ok ? "Desmarcar" : "Marcar"); rotulo.setGravity(Gravity.CENTER_VERTICAL | (dx > 0 ? Gravity.LEFT : Gravity.RIGHT));
-                    rotulo.setBackground(fundo(dx > 0 ? R.color.w_excluir : R.color.w_marcar, 12)); return true;
+                    rotulo.setText(dx < 0 ? "Excluir" : item.ok ? "Desmarcar" : "Marcar"); rotulo.setGravity(Gravity.CENTER_VERTICAL | (dx > 0 ? Gravity.LEFT : Gravity.RIGHT));
+                    rotulo.setBackground(fundo(dx < 0 ? R.color.w_excluir : R.color.w_marcar, 12)); return true;
                 case MotionEvent.ACTION_UP:
-                    if (lado && dx >= dp(90)) excluir(item);
-                    else if (lado && dx <= -dp(90)) { Casa.marcar(Organizar.this, item.id, !item.ok); mudou(); montar(); }
+                    if (lado && dx <= -dp(90)) excluir(item);
+                    else if (lado && dx >= dp(90)) { Casa.marcar(Organizar.this, item.id, !item.ok); mudou(); montar(); }
                     else voltar();
                     lado = false; return true;
                 case MotionEvent.ACTION_CANCEL: lado = false; voltar(); return true;
