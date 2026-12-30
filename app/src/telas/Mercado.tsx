@@ -212,14 +212,13 @@ function Detalhes({ i, fechar }: { i: ItemMercado; fechar: () => void }) {
   );
 }
 
-/** Card do Início: só aparece quando há o que comprar. */
+/** Card do Início: fica sempre visível, é a entrada mais rápida da lista. */
 export function MercadoInicio({ abrir }: { abrir: () => void }) {
   const f = useCasa().mercado.filter(i => !i.ok);
-  if (!f.length) return null;
   return (
     <section className="ag-inicio">
       <div className="ai-cab"><h2><Icone nome="carrinho" tam={18} /> Mercado</h2><button onClick={abrir}>Abrir lista<Icone nome="dir" tam={16} /></button></div>
-      <div className="ai-vazio"><b style={{ color: 'var(--text)' }}>{plural(f.length)}</b>: {f.slice(0, 4).map(i => i.n).join(', ')}{f.length > 4 && ` e mais ${f.length - 4}`}</div>
+      <div className="ai-vazio">{f.length ? <><b style={{ color: 'var(--text)' }}>{plural(f.length)}</b>: {f.slice(0, 4).map(i => i.n).join(', ')}{f.length > 4 && ` e mais ${f.length - 4}`}</> : 'Nada para comprar.'}</div>
     </section>
   );
 }

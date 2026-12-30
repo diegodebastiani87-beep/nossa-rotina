@@ -8,6 +8,7 @@ import { Icone } from './ui/icones';
 import { Inicio } from './telas/Inicio';
 import { Abertura } from './telas/Abertura';
 import { Lancamentos } from './telas/Lancamentos';
+import { Mercado } from './telas/Mercado';
 import { Lancar, type CuidadoLancar, type PresetLancar } from './telas/Lancar';
 import type { SubFatura } from './telas/Faturas';
 import type { AbrirAgenda } from './telas/Agenda';
@@ -36,7 +37,7 @@ import { fecharApp, lerDadosBanco, pedeFechar, type DadosBanco } from './lib/avi
 import { lerEntrega, receber, resolver } from './lib/para-lancar';
 import { esquecerPendente, guardarPendente, lerPendente } from './lib/sessao';
 
-type Tela = 'inicio' | 'lancamentos' | 'lancar' | 'analise' | 'faturas' | 'agenda' | 'ajustes';
+type Tela = 'inicio' | 'lancamentos' | 'lancar' | 'analise' | 'faturas' | 'agenda' | 'mercado' | 'ajustes';
 const TELAS: Record<Tela, { t: string; ic: string; mes: boolean }> = {
   inicio: { t: 'Início', ic: 'inicio', mes: false },
   lancamentos: { t: 'Lançamentos', ic: 'lista', mes: true },
@@ -45,6 +46,7 @@ const TELAS: Record<Tela, { t: string; ic: string; mes: boolean }> = {
   faturas: { t: 'Faturas', ic: 'cartao', mes: false },
   // o endereço continua #agenda por causa das notificações
   agenda: { t: 'Meu dia', ic: 'calendario', mes: false },
+  mercado: { t: 'Mercado', ic: 'carrinho', mes: false },
   ajustes: { t: 'Ajustes', ic: 'ajustes', mes: false }
 };
 /** rótulos curtos da barra de baixo (celular) */
@@ -125,7 +127,6 @@ export function App() {
         setAbaDia(n === 'tarefa' ? 'hoje' : 'agenda');
         history.replaceState(null, '', '#agenda');
       }
-      if (location.hash === '#mercado') { setAbaDia('mercado'); history.replaceState(null, '', '#agenda'); }
       const t = lerHash();
       if (t !== 'lancar') esquecerPendente();
       setTela(t);
@@ -135,7 +136,7 @@ export function App() {
   }, []);
   const ir = useCallback((v: string) => {
     if (v === 'parcelas') { setSubFat('parcelas'); v = 'faturas'; } else if (v === 'faturas') setSubFat('faturas');
-    if (v === 'meu-dia') { setAbaDia('hoje'); v = 'agenda'; } else if (v === 'agenda-lista') { setAbaDia('agenda'); v = 'agenda'; } else if (v === 'mercado') { setAbaDia('mercado'); v = 'agenda'; }
+    if (v === 'meu-dia') { setAbaDia('hoje'); v = 'agenda'; } else if (v === 'agenda-lista') { setAbaDia('agenda'); v = 'agenda'; }
     if (v === 'lancar') esquecerPendente();
     if (v === 'lancar') setPreset(p => ({ p: null, k: p.k + 1 }));
     if (location.hash !== '#' + v) location.hash = v; else setTela(v as Tela);
@@ -153,7 +154,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [quem]);
   const [mais, setMais] = useState(false);
-  const emMais = tela === 'faturas' || tela === 'analise' || tela === 'ajustes';
+  const emMais = tela === 'faturas' || tela === 'analise' || tela === 'mercado' || tela === 'ajustes';
 
   const info = TELAS[tela];
   const dataHoje = `${DIAS_SEMANA[hoje.getDay()]}, ${hoje.getDate()} de ${MESES_LONGOS[hoje.getMonth()]}`;
@@ -164,7 +165,7 @@ export function App() {
       <aside className="side" aria-label="Menu">
         <div className="brand"><Logo /><div><b>Lar em Dia</b><span>Diego &amp; Eliane</span></div></div>
         <button className="btn novo" onClick={() => novo(null)}><Icone nome="mais" tam={18} traco={2.4} /> Novo gasto</button>
-        <nav>{(['inicio', 'lancamentos', 'agenda', 'analise', 'faturas', 'ajustes'] as Tela[]).map(t =>
+        <nav>{(['inicio', 'lancamentos', 'agenda', 'mercado', 'analise', 'faturas', 'ajustes'] as Tela[]).map(t =>
           <button key={t} className={tela === t ? 'on' : ''} onClick={() => ir(t)}><Icone nome={TELAS[t].ic} tam={20} />{TELAS[t].t}</button>)}</nav>
         <div className="foot"><Perfil onClick={() => ir('ajustes')} /><span className="side-st"><StatusDot />{TXT_STATUS[status]}</span></div>
       </aside>
@@ -205,8 +206,9 @@ export function App() {
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}
           {tela === 'faturas' && <Faturas sub={subFat} setSub={setSubFat} mes={mesFat ?? faturaAtual} setMes={setMesFat} abertas={fatAbertas}
             alternar={k => setFatAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}
-          {tela === 'agenda' && <MeuDia aba={abaDia} setAba={setAbaDia} abrir={abrirAg} limparAbrir={limparAbrirAg} lancar={c => novo(null, c)} lancarMercado={lancarMercado}
+          {tela === 'agenda' && <MeuDia aba={abaDia} setAba={setAbaDia} abrir={abrirAg} limparAbrir={limparAbrirAg} lancar={c => novo(null, c)}
             criarTarefaJa={novoDia === 'tarefa'} aoFecharNovo={novoDia ? msg => { setNovoDia(null); fecharApp(msg); } : undefined} />}
+          {tela === 'mercado' && <Mercado lancar={lancarMercado} />}
           {tela === 'ajustes' && <Ajustes />}
         </Suspense>}
       </div>
@@ -221,7 +223,7 @@ export function App() {
       <Abertura podeMostrar={carregado && tela === 'inicio' && !mais} />
       {mais && <Sheet onClose={() => setMais(false)} titulo="Mais opções">
         <div className="mais-grade">
-          {([['faturas', 'cartao', 'Faturas', 'Cartões e lançamentos de cada fatura'], ['parcelas', 'parcelas', 'Parcelas', 'Compras parceladas em andamento'],
+          {([['mercado', 'carrinho', 'Mercado', 'Lista de compras da casa'], ['faturas', 'cartao', 'Faturas', 'Cartões e lançamentos de cada fatura'], ['parcelas', 'parcelas', 'Parcelas', 'Compras parceladas em andamento'],
             ['analise', 'grafico', 'Análise', 'Gráficos e comparação entre meses'], ['ajustes', 'ajustes', 'Ajustes', 'Cartões, categorias, conta e avisos']] as const).map(([v, ic, t, d]) =>
             <button key={v} className={'mais-item' + ((v === tela || (v === 'parcelas' && tela === 'faturas' && subFat === 'parcelas')) ? ' on' : '')} onClick={() => { setMais(false); ir(v); }}>
               <span className="mi-ic"><Icone nome={ic} tam={22} /></span><b>{t}</b><small>{d}</small>
