@@ -1,6 +1,6 @@
 // Liga os avisos da agenda neste aparelho: pede permissão, pega o "endereço" do aparelho no Firebase Cloud Messaging
 // e guarda em casas/{casa}/dispositivos para o robô (avisos/enviar.mjs) saber para quem mandar.
-import { getMessaging, getToken, isSupported } from 'firebase/messaging';
+import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { doc, setDoc } from 'firebase/firestore';
 import { app, CASA_ID, db } from './firebase';
 
@@ -33,6 +33,14 @@ export async function ligarAvisos(pessoa: string): Promise<void> {
     token, pessoa, aparelho: navigator.userAgent.slice(0, 160), atualizadoEm: new Date().toISOString()
   });
   try { localStorage.setItem('lar-em-dia:avisos', '1'); } catch { /* sem armazenamento */ }
+}
+
+/** Cancela o endereço deste aparelho no Firebase; o robô tira o registro da lista no envio seguinte (avisos/enviar.mjs). */
+export async function desligarAvisos(): Promise<void> {
+  const m = getMessaging(app);
+  await getToken(m, { vapidKey: VAPID, serviceWorkerRegistration: await navigator.serviceWorker.ready }); // diz ao Firebase qual registro cancelar
+  await deleteToken(m);
+  localStorage.removeItem('lar-em-dia:avisos');
 }
 
 /** Ao abrir o app: se os avisos já estão ligados, renova o registro (o endereço do aparelho muda de tempos em tempos). */

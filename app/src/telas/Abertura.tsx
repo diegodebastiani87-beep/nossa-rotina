@@ -4,6 +4,7 @@ import type { EstadoAvisos } from '../data/push';
 import { useAuth } from '../data/auth';
 import { usePrefs } from '../data/preferencias';
 import { APK_NECESSARIO, LINK_APK, apkAntigo } from '../lib/aplicativo';
+import { ignorar, lerIgnorados } from '../lib/ignorados';
 import { Sheet, useToast } from '../ui/base';
 import { Rot } from '../ui/icones';
 
@@ -12,9 +13,6 @@ import { Rot } from '../ui/icones';
 // até a pessoa aceitar ou confirmar que quer ignorar.
 interface Pedido { id: string; titulo: string; corpo: ReactNode; ic: string; botao: string; perde: string; volta?: string; fazer: () => void | Promise<void> }
 
-const CHAVE = 'lar-em-dia:abertura';
-const lerIgnorados = (): string[] => { try { const l: unknown = JSON.parse(localStorage.getItem(CHAVE) ?? '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
-const ignorar = (id: string) => { try { localStorage.setItem(CHAVE, JSON.stringify([...new Set([...lerIgnorados(), id])])); } catch { /* sem armazenamento */ } };
 /** App que ficou aberto por trás: voltar depois deste tempo conta como abrir de novo. */
 const NOVA_ABERTURA = 30 * 60_000;
 // carregado à parte, para não pesar na abertura do app

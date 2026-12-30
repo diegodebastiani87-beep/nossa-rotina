@@ -12,16 +12,6 @@ export function EscolherCartao({ cartoes, valor, onChange }: { cartoes: Cartao[]
   );
 }
 
-/** Cartão pequeno no estilo do banco: usado na lista de Ajustes. */
-export function CartaoMini({ nome, banco, linha, selecionado, onClick }: { nome: string; banco?: string; linha?: string; selecionado?: boolean; onClick?: () => void }) {
-  return (
-    <button type="button" className={'cc-mini' + (selecionado ? ' sel' : '')} style={varsCartao(nome, banco)} onClick={onClick} aria-pressed={selecionado}>
-      <span className="ccm-top"><b>{nome}</b>{selecionado ? <span className="ccm-ok"><Icone nome="check" tam={13} traco={3} /></span> : <span className="cc-chip" />}</span>
-      {linha && <small>{linha}</small>}
-    </button>
-  );
-}
-
 /** Prévia grande do cartão (cadastro). */
 export function CartaoPrevia({ nome, banco, fechamento, vencimento }: { nome: string; banco?: string; fechamento?: number | null; vencimento?: number | null }) {
   const b = (banco && BANCOS.find(x => x.id === banco)) || bancoDoNome(nome);
