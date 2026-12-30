@@ -15,4 +15,6 @@
     <color name="w_ficha">#344353</color>
     <color name="w_mais_1">#4a6f9c</color>
     <color name="w_mais_2">#3a6188</color>
+    <color name="w_excluir">#c62f3f</color>
+    <color name="w_marcar">#15803d</color>
 </resources>

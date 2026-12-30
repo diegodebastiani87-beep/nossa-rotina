@@ -7,9 +7,11 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -19,11 +21,12 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Botão "Organizar" do widget: a mesma lista do app (marcar, arrastar pelo tracinho e abrir os detalhes na quantidade). */
+/** Botão "Organizar" do widget: a mesma lista do app (marcar, arrastar pelo tracinho, arrastar para o lado e abrir os detalhes na quantidade). */
 public class Organizar extends Janela {
     private static final String[] UN = {"", "kg", "g", "L", "ml", "cx", "pct", "dz"}, UN_NOME = {"unidade", "kg", "g", "litro", "ml", "caixa", "pacote", "dúzia"};
     private LinearLayout falta, pegos;
     private ScrollView rolo;
+    private LinearLayout desfazer;
     private boolean arrastando;
 
     @Override
@@ -38,6 +41,9 @@ public class Organizar extends Janela {
         falta = new LinearLayout(this); falta.setOrientation(LinearLayout.VERTICAL);
         pegos = new LinearLayout(this); pegos.setOrientation(LinearLayout.VERTICAL);
         dentro.addView(falta); dentro.addView(pegos); rolo.addView(dentro); raiz.addView(rolo);
+        TextView dica = texto("Deslize o item: → marca, ← exclui", 12, R.color.w_fraco, false); dica.setGravity(Gravity.CENTER); dica.setPadding(0, dp(8), 0, 0); raiz.addView(dica);
+        desfazer = new LinearLayout(this); desfazer.setGravity(Gravity.CENTER_VERTICAL); desfazer.setPadding(dp(14), 0, 0, 0); desfazer.setBackground(fundo(R.color.w_claro, 12)); desfazer.setVisibility(View.GONE);
+        LinearLayout.LayoutParams pd = new LinearLayout.LayoutParams(CHEIO, JUSTO); pd.topMargin = dp(8); raiz.addView(desfazer, pd);
         montar();
         Sincronizar.ja(this, () -> runOnUiThread(() -> { if (!isFinishing() && !arrastando) montar(); }));
     }
@@ -51,8 +57,56 @@ public class Organizar extends Janela {
         for (Casa.Item i : p) pegos.addView(linha(i));
     }
 
+    private void excluir(Casa.Item i) {
+        Casa.tirar(this, i.id); mudou(); montar();
+        desfazer.removeAllViews();
+        desfazer.addView(texto(i.n + " saiu da lista", 14, R.color.w_texto, false), new LinearLayout.LayoutParams(0, JUSTO, 1));
+        desfazer.addView(botao("Desfazer", R.color.w_roxo, 0, v -> { desfazer.setVisibility(View.GONE); Casa.repor(this, i); mudou(); montar(); }));
+        desfazer.setVisibility(View.VISIBLE);
+    }
+
+    /** Arrastar a linha para o lado: → marca ou desmarca, ← exclui. Vale ao soltar; se não chegou no ponto, volta. */
+    private final class Lado extends FrameLayout {
+        private final TextView rotulo; private final Casa.Item item; private final int folga = ViewConfiguration.get(Organizar.this).getScaledTouchSlop();
+        private View frente; private float x0, y0; private boolean lado;
+        Lado(Casa.Item i) {
+            super(Organizar.this); item = i; setTag(i.id);
+            rotulo = texto("", 14, R.color.w_branco, true); rotulo.setPadding(dp(16), 0, dp(16), 0); rotulo.setVisibility(INVISIBLE);
+            addView(rotulo, new LayoutParams(CHEIO, CHEIO));
+        }
+        void frente(View v) { frente = v; addView(v, new LayoutParams(CHEIO, JUSTO)); }
+        private boolean virou(MotionEvent e) {
+            float dx = e.getX() - x0;
+            if (!lado && !arrastando && Math.abs(dx) > folga && Math.abs(dx) > Math.abs(e.getY() - y0)) { lado = true; getParent().requestDisallowInterceptTouchEvent(true); }
+            return lado;
+        }
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { x0 = e.getX(); y0 = e.getY(); lado = false; return false; }
+            return e.getActionMasked() == MotionEvent.ACTION_MOVE && virou(e);
+        }
+        @SuppressWarnings("ClickableViewAccessibility") @Override public boolean onTouchEvent(MotionEvent e) {
+            float dx = e.getX() - x0;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    if (!virou(e)) return true;
+                    frente.setTranslationX(dx); rotulo.setVisibility(dx == 0 ? INVISIBLE : VISIBLE);
+                    rotulo.setText(dx < 0 ? "Excluir" : item.ok ? "Desmarcar" : "Marcar"); rotulo.setGravity(Gravity.CENTER_VERTICAL | (dx > 0 ? Gravity.LEFT : Gravity.RIGHT));
+                    rotulo.setBackground(fundo(dx < 0 ? R.color.w_excluir : R.color.w_marcar, 12)); return true;
+                case MotionEvent.ACTION_UP:
+                    if (lado && dx <= -dp(90)) excluir(item);
+                    else if (lado && dx >= dp(90)) { Casa.marcar(Organizar.this, item.id, !item.ok); mudou(); montar(); }
+                    else voltar();
+                    lado = false; return true;
+                case MotionEvent.ACTION_CANCEL: lado = false; voltar(); return true;
+                default: return true;
+            }
+        }
+        private void voltar() { frente.animate().translationX(0).setDuration(150).withEndAction(() -> rotulo.setVisibility(INVISIBLE)).start(); }
+    }
+
     private View linha(Casa.Item i) {
-        LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); l.setMinimumHeight(dp(52)); l.setTag(i.id); l.setBackgroundColor(cor(R.color.w_fundo));
+        Lado fora = new Lado(i);
+        LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); l.setMinimumHeight(dp(52)); l.setBackgroundColor(cor(R.color.w_fundo));
         View.OnClickListener marca = v -> { Casa.marcar(this, i.id, !i.ok); mudou(); montar(); };
         ImageView c = new ImageView(this); c.setImageResource(i.ok ? R.drawable.marca_on : R.drawable.marca_off); c.setPadding(0, dp(11), dp(12), dp(11)); c.setOnClickListener(marca);
         c.setContentDescription((i.ok ? "Desmarcar " : "Marcar ") + i.n);
@@ -66,9 +120,10 @@ public class Organizar extends Janela {
         d.setTextSize(14); d.setContentDescription("Quantidade e detalhes: " + i.n); l.addView(d);
         if (!i.ok) {
             ImageView a = new ImageView(this); a.setImageResource(R.drawable.alca); a.setPadding(dp(8), dp(11), dp(4), dp(11)); a.setContentDescription("Mudar a ordem de " + i.n);
-            a.setOnTouchListener(new Arrasto(l)); l.addView(a, new LinearLayout.LayoutParams(dp(36), dp(46)));
+            a.setOnTouchListener(new Arrasto(fora)); l.addView(a, new LinearLayout.LayoutParams(dp(36), dp(46)));
         }
-        return l;
+        fora.frente(l);
+        return fora;
     }
 
     /** Arrasta a linha; as vizinhas abrem espaço e a ordem é gravada ao soltar. */
@@ -136,7 +191,7 @@ public class Organizar extends Janela {
                 Casa.detalhes(this, i.id, n > 0 ? n : un.isEmpty() ? 0 : 1, un, o.getText().toString().trim()); mudou(); montar();
             })
             .setNegativeButton("Cancelar", null)
-            .setNeutralButton("Tirar da lista", (d, w) -> { Casa.tirar(this, i.id); mudou(); montar(); })
+            .setNeutralButton("Excluir", (d, w) -> excluir(i))
             .show();
     }
 }

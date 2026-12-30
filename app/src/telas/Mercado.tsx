@@ -46,7 +46,8 @@ export function Mercado({ lancar }: { lancar: () => void }) {
     if (i.ok) tira(); else { setSaindo(s => [...s, i.id]); tempos.current[i.id] = window.setTimeout(tira, 700); }
     gravar(mudarItem(i.id, { ok: !i.ok }));
   };
-  const linha = (i: ItemMercado, alca?: ReactNode) => <Linha key={i.id} i={i} marcar={() => marcar(i)} editar={() => setFolha(i.id)} alca={alca} />;
+  const excluir = (i: ItemMercado) => gravar(tirarItem(i).then(d => toast(i.n + ' saiu da lista', d)));
+  const linha = (i: ItemMercado, alca?: ReactNode) => <Linha key={i.id} i={i} marcar={() => marcar(i)} excluir={() => excluir(i)} editar={() => setFolha(i.id)} alca={alca} />;
   const aberto = itens.find(i => i.id === folha);
 
   return (
@@ -61,9 +62,10 @@ export function Mercado({ lancar }: { lancar: () => void }) {
           <button type="button" className={'mk-cart' + (cart ? ' ab' : '')} aria-expanded={cart} onClick={() => setCart(!cart)}>No carrinho ({noCarrinho.length})<Icone nome="dir" tam={18} traco={2} /></button>
           {cart && noCarrinho.map(i => linha(i))}
         </section>}
+        <div className="dica-sw mk-dica">Deslize o item: → marca, ← exclui</div>
         {pegos.length > 0 && <button type="button" className="btn" onClick={() => setFolha('concluir')}>Concluir compra</button>}
       </>}
-      {aberto && <Detalhes i={aberto} fechar={() => setFolha(null)} />}
+      {aberto && <Detalhes i={aberto} excluir={() => excluir(aberto)} fechar={() => setFolha(null)} />}
       {folha === 'concluir' && <Sheet onClose={() => setFolha(null)} titulo="Concluir compra">
         <h3>Concluir compra</h3>
         <div className="note">{plural(pegos.length)} no carrinho.{itens.length > pegos.length && ` O que faltou (${plural(itens.length - pegos.length)}) continua na lista para a próxima.`}</div>
@@ -76,10 +78,44 @@ export function Mercado({ lancar }: { lancar: () => void }) {
   );
 }
 
-function Linha({ i, marcar, editar, alca }: { i: ItemMercado; marcar: () => void; editar: () => void; alca?: ReactNode }) {
+/** Arrastar a linha para o lado: → marca ou desmarca, ← exclui. Vale ao soltar; se não chegou no ponto, volta. */
+function useLado(marcar: () => void, excluir: () => void) {
+  const [x, setX] = useState(0);
+  const [solto, setSolto] = useState(true);
+  const s = useRef<{ x0: number; y0: number; lado: boolean } | null>(null), arrastou = useRef(false), t = useRef(0);
+  useEffect(() => () => window.clearTimeout(t.current), []);
+  const parar = (vale: boolean) => {
+    const lado = s.current?.lado; s.current = null; setSolto(true);
+    if (!lado) return;
+    if (vale && x <= -LADO) { setX(-window.innerWidth); t.current = window.setTimeout(() => { excluir(); t.current = window.setTimeout(() => setX(0), 1500); }, 180); return; } // sai da tela; volta se a gravação falhar
+    setX(0);
+    if (vale && x >= LADO) marcar();
+  };
+  return { x, solto, eventos: {
+    onPointerDown: (e: React.PointerEvent) => { arrastou.current = false; if (e.button > 0 || (e.target as Element).closest('.mk-al')) return; s.current = { x0: e.clientX, y0: e.clientY, lado: false }; },
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = s.current; if (!p) return;
+      const dx = e.clientX - p.x0, dy = e.clientY - p.y0;
+      if (!p.lado) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { p.lado = arrastou.current = true; setSolto(false); e.currentTarget.setPointerCapture(e.pointerId); }
+        else { if (Math.abs(dy) > 10) s.current = null; return; }
+      }
+      setX(dx);
+    },
+    onPointerUp: () => parar(true), onPointerCancel: () => parar(false),
+    // soltar em cima do nome não pode contar como toque
+    onClickCapture: (e: React.MouseEvent) => { if (arrastou.current) { arrastou.current = false; e.preventDefault(); e.stopPropagation(); } }
+  } };
+}
+const LADO = 90;
+
+function Linha({ i, marcar, excluir, editar, alca }: { i: ItemMercado; marcar: () => void; excluir: () => void; editar: () => void; alca?: ReactNode }) {
   const { quem } = usePrefs();
+  const { x, solto, eventos } = useLado(marcar, excluir);
   return (
-    <div className={'md-item mk' + (i.ok ? ' feito' : '')} data-id={i.id}>
+    <div className="mk-des" data-id={i.id}>
+    {x !== 0 && <div className={'mk-fundo ' + (x < 0 ? 'exc' : 'mar') + (Math.abs(x) >= LADO ? ' vai' : '')} aria-hidden="true"><Icone nome={x < 0 ? 'lixeira' : 'check'} tam={20} traco={2.2} />{x < 0 ? 'Excluir' : i.ok ? 'Desmarcar' : 'Marcar'}</div>}
+    <div className={'md-item mk' + (i.ok ? ' feito' : '') + (solto ? ' solto' : '')} style={x ? { transform: `translateX(${x}px)` } : undefined} {...eventos}>
       <button type="button" className={'md-ck' + (i.ok ? ' on' : '')} aria-label={`${i.ok ? 'Desmarcar' : 'Marcar'}: ${i.n}`} onClick={marcar}><span>{i.ok && <Icone nome="check" tam={15} traco={3} />}</span></button>
       <button type="button" className="md-tx" onClick={marcar}><span className="ag-t">{i.n}</span>{i.obs && <span className="note">{i.obs}</span>}</button>
       <span className="mk-dir">
@@ -87,6 +123,7 @@ function Linha({ i, marcar, editar, alca }: { i: ItemMercado; marcar: () => void
         <button type="button" className={'mk-q' + (i.q ? '' : ' vaz')} aria-label={'Quantidade e detalhes: ' + i.n} onClick={editar}>{txtQtd(i) || 'Qtd'}</button>
         {alca}
       </span>
+    </div>
     </div>
   );
 }
@@ -119,7 +156,7 @@ function Ordenavel({ itens, linha, mudou }: { itens: ItemMercado[]; linha: (i: I
   const pegar = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button > 0 || a.current) return;
     e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
-    const irmaos = [...cx.current!.children] as HTMLElement[], el = e.currentTarget.closest<HTMLElement>('.md-item')!;
+    const irmaos = [...cx.current!.children] as HTMLElement[], el = e.currentTarget.closest<HTMLElement>('.mk-des')!;
     irmaos.forEach(i => i.classList.add(i === el ? 'arr' : 'cede'));
     a.current = { el, irmaos, tops: irmaos.map(i => i.offsetTop - irmaos[0].offsetTop), de: irmaos.indexOf(el), para: irmaos.indexOf(el), y0: e.clientY, y: e.clientY, s0: window.scrollY,
       // perto da borda, a página rola sozinha
@@ -190,8 +227,8 @@ function Realce({ nome, busca }: { nome: string; busca: string }) {
   return k < 0 ? <>{nome}</> : <>{nome.slice(0, k)}<b>{nome.slice(k, k + b.length)}</b>{nome.slice(k + b.length)}</>;
 }
 
-function Detalhes({ i, fechar }: { i: ItemMercado; fechar: () => void }) {
-  const toast = useToast(), gravar = useGravar();
+function Detalhes({ i, excluir, fechar }: { i: ItemMercado; excluir: () => void; fechar: () => void }) {
+  const gravar = useGravar();
   const [qt, setQt] = useState(i.q ? String(i.q).replace('.', ',') : '');
   const [un, setUn] = useState(i.un);
   const [obs, setObs] = useState(i.obs);
@@ -206,7 +243,7 @@ function Detalhes({ i, fechar }: { i: ItemMercado; fechar: () => void }) {
           <select className="inp" aria-label="Unidade" value={un} onChange={e => setUn(e.target.value)}>{UNIDADES_MERCADO.map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></div></div>
         <div><label className="l" htmlFor="mkO">Observação</label><input id="mkO" className="inp" maxLength={80} value={obs} onChange={e => setObs(e.target.value)} placeholder="Marca, tipo, tamanho" /></div>
         <button className="btn">Salvar</button>
-        <button type="button" className="btn dan" onClick={() => { fechar(); gravar(tirarItem(i).then(d => toast(i.n + ' saiu da lista', d))); }}>Tirar da lista</button>
+        <button type="button" className="btn dan" onClick={() => { fechar(); excluir(); }}>Excluir da lista</button>
       </form>
     </Sheet>
   );

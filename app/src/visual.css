@@ -473,7 +473,7 @@ html.travado { overflow: hidden; }
 .mk-lista { padding-top: 12px; padding-bottom: 6px; }
 .mk-ordem { position: relative; } .mk-ordem > :first-child { border-top: 0; }
 .mk-al { width: 34px; height: 46px; margin-right: -8px; border: 0; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: grab; touch-action: none; }
-.md-item.arr { position: relative; z-index: 2; background: var(--surface); border-color: transparent; border-radius: 14px; box-shadow: var(--shadow-lg); margin-inline: -8px; padding-inline: 8px; }
+.mk-des.arr { position: relative; z-index: 2; background: var(--surface); border-color: transparent; border-radius: 14px; box-shadow: var(--shadow-lg); margin-inline: -8px; padding-inline: 8px; overflow: visible; }
 .md-item.mk { padding: 4px 0; min-height: 54px; }
 .md-item.mk .md-tx { min-height: 46px; gap: 0; }
 .md-item.mk.feito .ag-t { text-decoration: line-through; }
@@ -485,8 +485,8 @@ html.travado { overflow: hidden; }
 .mk-form .inp { font-size: 16px; }
 .mk-dois { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
 .mk-fim { display: grid; gap: 10px; margin-top: 16px; }
-.md-item.cede { transition: transform .15s; }
-@media (prefers-reduced-motion: reduce) { .md-item.cede, .mk-cart svg { transition: none; } }
+.mk-des.cede { transition: transform .15s; }
+@media (prefers-reduced-motion: reduce) { .mk-des.cede, .md-item.mk.solto, .mk-cart svg { transition: none; } }
 
 /* ===== AGRUPADOR: padrão único de tudo que separa grupos dentro de uma lista (dia, bloco, "No carrinho").
    Faixa clara, nome à esquerda, total ou contagem à direita. Tela nova usa .ag-dia-t; não criar outro estilo. O widget segue o mesmo em Semana.java e Organizar.java ===== */
@@ -603,3 +603,13 @@ html { overscroll-behavior-y: none; }
 .cc-fav { border: 0; background: none; padding: 6px; margin: -6px; color: var(--text-3); display: grid; }
 .cc-fav.on { color: #e0a100; } .cc-fav.on svg { fill: currentColor; }
 .ed-cred { display: grid; gap: 12px; }
+
+/* item do mercado arrastado para o lado: → marca, ← exclui (Mercado.tsx, useLado) */
+.mk-des { position: relative; overflow: hidden; border-top: 1px solid var(--border); }
+.mk-cart + .mk-des { border-top: 0; }
+.mk-des .md-item.mk { border-top: 0; background: var(--surface); touch-action: pan-y; user-select: none; -webkit-user-select: none; position: relative; }
+.md-item.mk.solto { transition: transform .18s var(--ease); }
+.mk-fundo { position: absolute; inset: 1px 0; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 12px; color: #fff; font-weight: 700; font-size: .88em; }
+.mk-fundo > svg { transition: transform .15s; } .mk-fundo.vai > svg { transform: scale(1.25); }
+.mk-fundo.exc { background: #c62f3f; justify-content: flex-end; } .mk-fundo.mar { background: #15803d; }
+.mk-dica { margin: 0 0 12px; }
