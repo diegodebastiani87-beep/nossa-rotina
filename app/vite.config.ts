@@ -3,7 +3,11 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // base relativa: o mesmo build funciona em https://<usuario>.github.io/nossa-rotina/ e em qualquer subpasta (ex.: /v2/)
+// a versão mostrada em Ajustes: o momento em que o app foi gerado (igual para quem está na mesma publicação)
+const VERSAO = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' ');
+
 export default defineConfig({
+  define: { 'import.meta.env.VITE_VERSAO': JSON.stringify(VERSAO) },
   build: {
     rollupOptions: {
       output: {

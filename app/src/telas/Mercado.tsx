@@ -4,7 +4,7 @@ import { db, semEsperar } from '../data/firebase';
 import { mudarItem, novoItem, ordenarItens, prepararConclusao, tirarItem } from '../data/mercado';
 import { usePrefs } from '../data/preferencias';
 import { useCasa } from '../data/store';
-import { acharItem, categoriaMercado, chaveProduto, comprasMercado, costumam, lerTexto, nomeProduto, passo, plural, somarQtd, sugerir, txtQtd, UNIDADES_MERCADO, type ItemMercado } from '../lib/mercado';
+import { acharItem, categoriaMercado, chaveProduto, comprasMercado, costumam, lerTexto, nomeProduto, passo, plural, quemMexeu, somarQtd, sugerir, txtQtd, txtQuem, UNIDADES_MERCADO, type ItemMercado } from '../lib/mercado';
 import { Sheet, useToast } from '../ui/base';
 import { Icone } from '../ui/icones';
 import { fecharApp } from '../lib/aviso-banco';
@@ -137,7 +137,7 @@ function Linha({ i, marcar, excluir, editar, alca }: { i: ItemMercado; marcar: (
       <button type="button" className={'md-ck' + (i.ok ? ' on' : '')} aria-label={`${i.ok ? 'Desmarcar' : 'Marcar'}: ${i.n}`} onClick={marcar}><span>{i.ok && <Icone nome="check" tam={15} traco={3} />}</span></button>
       <button type="button" className="md-tx" onClick={marcar}><span className="ag-t">{i.n}</span>{i.obs && <span className="note">{i.obs}</span>}</button>
       <span className="mk-dir">
-        {i.por !== quem && <span className={'pes-av ' + (i.por === 'Eliane' ? 'e' : 'd')} style={{ width: 20, height: 20 }} title={i.por + ' adicionou'}>{i.por[0]}</span>}
+        {quemMexeu(i) !== quem && <span className={'pes-av ' + (quemMexeu(i) === 'Eliane' ? 'e' : 'd')} style={{ width: 20, height: 20 }} title={txtQuem(i)}>{quemMexeu(i)[0]}</span>}
         <button type="button" className={'mk-q' + (i.q ? '' : ' vaz')} aria-label={'Quantidade e detalhes: ' + i.n} onClick={editar}>{txtQtd(i) || 'Qtd'}</button>
         {alca}
       </span>
@@ -207,7 +207,7 @@ function Adicionar() {
     if (!nome.trim()) return;
     const certo = nomeProduto(nome, usos), ja = acharItem(itens, certo);
     if (ja) {
-      if (ja.ok) gravar(mudarItem(ja.id, { ok: false, q, un })); else if (q) gravar(mudarItem(ja.id, { q, un }));
+      if (ja.ok) gravar(mudarItem(ja.id, { ok: false, q, un, ed: quem })); else if (q) gravar(mudarItem(ja.id, { q, un, ed: quem }));
       toast(ja.ok ? ja.n + ' voltou para a lista' : ja.n + ' já está na lista'); setUltimo(ja.id);
     } else { const r = novoItem({ n: certo, q, un, obs: '', por: quem }, itens); gravar(r.gravado); setUltimo(r.id); }
     setTexto(''); campo.current?.focus({ preventScroll: true });
@@ -230,8 +230,8 @@ function Adicionar() {
           {!l.some(p => chaveProduto(p) === chaveProduto(n)) && op(n, `Adicionar “${n}”`)}
         </div> : foco && <>
           {u && <div className="mk-ult"><Icone nome="check" tam={18} traco={2.6} /><span>{u.n}</span><div className="mk-pas">
-            <button type="button" aria-label="Diminuir quantidade" onClick={() => gravar(mudarItem(u.id, somarQtd(u, -1)))}>−</button><em>{txtQtd(u) || 'Qtd'}</em>
-            <button type="button" aria-label="Aumentar quantidade" onClick={() => gravar(mudarItem(u.id, somarQtd(u, 1)))}>+</button></div></div>}
+            <button type="button" aria-label="Diminuir quantidade" onClick={() => gravar(mudarItem(u.id, { ...somarQtd(u, -1), ed: quem }))}>−</button><em>{txtQtd(u) || 'Qtd'}</em>
+            <button type="button" aria-label="Aumentar quantidade" onClick={() => gravar(mudarItem(u.id, { ...somarQtd(u, 1), ed: quem }))}>+</button></div></div>}
           {atalhos.nomes.length > 0 && <><div className="mk-freq">{atalhos.daCasa ? 'Vocês costumam comprar' : 'Sugestões'}</div>
             <div className="chips">{atalhos.nomes.map(p => <button key={p} type="button" className="chip" onClick={() => incluir(p)}>{p}</button>)}</div></>}
         </>}
@@ -246,7 +246,7 @@ function Realce({ nome, busca }: { nome: string; busca: string }) {
 }
 
 function Detalhes({ i, excluir, fechar }: { i: ItemMercado; excluir: () => void; fechar: () => void }) {
-  const gravar = useGravar();
+  const gravar = useGravar(), { quem } = usePrefs();
   const [qt, setQt] = useState(i.q ? String(i.q).replace('.', ',') : '');
   const [un, setUn] = useState(i.un);
   const [obs, setObs] = useState(i.obs);
@@ -254,8 +254,8 @@ function Detalhes({ i, excluir, fechar }: { i: ItemMercado; excluir: () => void;
   const mais = (d: number) => { const n = Math.round((v + d) * 1000) / 1000; setQt(n > 0 ? String(n).replace('.', ',') : ''); };
   return (
     <Sheet onClose={fechar} titulo={i.n}>
-      <h3>{i.n}</h3><div className="note">Tudo aqui é opcional.</div>
-      <form className="mk-form" onSubmit={e => { e.preventDefault(); gravar(mudarItem(i.id, { q: v > 0 ? v : un ? 1 : null, un, obs: obs.trim() })); fechar(); }}>
+      <h3>{i.n}</h3><div className="note">{txtQuem(i)}. Tudo aqui é opcional.</div>
+      <form className="mk-form" onSubmit={e => { e.preventDefault(); const q = v > 0 ? v : un ? 1 : null, o = obs.trim(); if (q !== i.q || un !== i.un || o !== i.obs) gravar(mudarItem(i.id, { q, un, obs: o, ed: quem })); fechar(); }}>
         <div><label className="l" htmlFor="mkQ">Quantidade</label><div className="mk-dois">
           <div className="stepper"><div className="box"><button type="button" aria-label="Diminuir" onClick={() => mais(-passo(un))}>−</button><input id="mkQ" inputMode="decimal" placeholder="–" value={qt} onChange={e => setQt(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7))} /><button type="button" aria-label="Aumentar" onClick={() => mais(passo(un))}>+</button></div></div>
           <select className="inp" aria-label="Unidade" value={un} onChange={e => setUn(e.target.value)}>{UNIDADES_MERCADO.map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></div></div>

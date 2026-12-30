@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Gasto } from '../types';
-import { CATALOGO, acharItem, campoUso, categoriaMercado, comprasMercado, costumam, lerMercado, lerTexto, nomeProduto, somarQtd, sugerir, txtQtd } from './mercado';
+import { CATALOGO, acharItem, campoUso, categoriaMercado, comprasMercado, costumam, lerMercado, lerTexto, nomeProduto, somarQtd, sugerir, txtQtd, quemMexeu, txtQuem } from './mercado';
 
 describe('lista de mercado', () => {
   it('separa a quantidade do nome', () => {
@@ -55,4 +55,11 @@ it('compras de mercado: usa a subcategoria Supermercado, sem estorno, a mais nov
   const g = (descricao: string, data: string, x = {}) => ({ descricao, data, categoria: 'Alimentação', subcategoria: 'Supermercado', tipoLancamento: 'gasto', ...x }) as Gasto;
   expect(comprasMercado([g('A', '2026-12-01'), g('Padaria', '2026-12-29', { subcategoria: 'Padaria' }), g('B', '2026-12-20'), g('Est', '2026-12-28', { tipoLancamento: 'reembolso' })], cat).map(x => x.descricao)).toEqual(['B', 'A']);
   expect(comprasMercado([g('A', '2026-12-01')])).toEqual([]);
+});
+
+it('quem mexeu: vale quem editou por último; sem edição, quem adicionou', () => {
+  const [a, b, c] = lerMercado({ a: { n: 'Leite', por: 'Diego', ord: 1 }, b: { n: 'Pão', por: 'Eliane', ed: 'Diego', ord: 2 }, c: { n: 'Ovos', por: 'Eliane', ed: 'Eliane', ord: 3 } });
+  expect('ed' in a).toBe(false); // o banco não aceita campo indefinido no Desfazer
+  expect([a, b, c].map(quemMexeu)).toEqual(['Diego', 'Diego', 'Eliane']);
+  expect([a, b, c].map(txtQuem)).toEqual(['Diego adicionou', 'Eliane adicionou · Diego editou', 'Eliane adicionou e editou']);
 });

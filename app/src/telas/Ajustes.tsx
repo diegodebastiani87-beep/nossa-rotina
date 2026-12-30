@@ -4,7 +4,7 @@ import { onSnapshot } from 'firebase/firestore';
 import { salvarCartoes, salvarCategorias, useCasa } from '../data/store';
 import { refCasa } from '../data/firebase';
 import { auth, useAuth } from '../data/auth';
-import { enderecoWidget, temWidget } from '../lib/aplicativo';
+import { enderecoWidget, temWidget, VERSAO_APP, versaoApk } from '../lib/aplicativo';
 import { ignorar } from '../lib/ignorados';
 import { CORES_SUGERIDAS } from '../data/padroes';
 import type { Cartao, Categoria } from '../types';
@@ -111,6 +111,18 @@ export function Ajustes() {
   </>;
 }
 
+/** Para comparar os dois celulares: os números têm que ser iguais. */
+function Versao() {
+  const apk = versaoApk();
+  return (
+    <LinhaAjuste ic="baixar" titulo="Versão do app" situacao={VERSAO_APP + (apk ? ' · aplicativo ' + apk : '')}>
+      <p>Compare com o outro celular: se a data e a hora forem iguais, vocês estão na mesma versão.</p>
+      <p>Se estiver diferente, puxe a tela para baixo para buscar a versão nova.</p>
+      {apk && <p>O número do <b>aplicativo</b> é o que foi instalado no celular (widget e avisos do banco). Ele só muda quando o app pede para atualizar.</p>}
+    </LinhaAjuste>
+  );
+}
+
 function Conta() {
   const { estado, sair } = useAuth();
   const [membros, setMembros] = useState<Record<string, string>>({});
@@ -136,6 +148,7 @@ function Conta() {
           acao={<button type="button" className="aj-bt" onClick={() => { const t = auth.currentUser?.refreshToken; if (t) location.href = enderecoWidget(t, pessoa); }}>Ligar</button>}>
           <p>Ele se liga sozinho quando você abre o app. Só use o botão se ele aparecer vazio. Para desligar, tire o widget da tela do celular.</p>
         </LinhaAjuste>}
+        <Versao />
       </div>
       <div className="card">
         <TituloAjuda titulo="Quem tem acesso"><p>Cada um entra uma vez com a própria conta Google e diz quem é. Depois disso, outras contas não conseguem acessar.</p></TituloAjuda>

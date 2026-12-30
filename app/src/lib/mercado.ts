@@ -3,7 +3,7 @@ import { ehReembolso, type Categoria, type Gasto } from '../types';
 // para o widget do Android ler tudo num pedido só; "mercadoUsos" conta o que já foi comprado, para as sugestões.
 import type { Pessoa } from '../types';
 
-export interface ItemMercado { id: string; n: string; q: number | null; un: string; obs: string; por: Pessoa; ok: boolean; ord: number }
+export interface ItemMercado { id: string; n: string; q: number | null; un: string; obs: string; por: Pessoa; ed?: Pessoa; ok: boolean; ord: number }
 export type Usos = Record<string, { n: string; c: number }>;
 export const UNIDADES_MERCADO: [string, string][] = [['', 'unidade'], ['kg', 'kg'], ['g', 'g'], ['L', 'litro'], ['ml', 'ml'], ['cx', 'caixa'], ['pct', 'pacote'], ['dz', 'dúzia']];
 
@@ -31,9 +31,13 @@ const BASICOS = ['Leite', 'Pão francês', 'Banana', 'Ovos', 'Café', 'Arroz', '
 export function lerMercado(d: unknown): ItemMercado[] {
   return Object.entries((d ?? {}) as Record<string, Partial<ItemMercado>>)
     .filter(([, i]) => typeof i?.n === 'string' && i.n)
-    .map(([id, i]) => ({ id, n: i.n!, q: typeof i.q === 'number' && i.q > 0 ? i.q : null, un: i.un ?? '', obs: i.obs ?? '', por: i.por ?? 'Diego', ok: !!i.ok, ord: i.ord ?? 0 }))
+    .map(([id, i]) => ({ id, n: i.n!, q: typeof i.q === 'number' && i.q > 0 ? i.q : null, un: i.un ?? '', obs: i.obs ?? '', por: i.por ?? 'Diego', ...(i.ed ? { ed: i.ed } : {}), ok: !!i.ok, ord: i.ord ?? 0 }))
     .sort((a, b) => a.ord - b.ord || a.id.localeCompare(b.id));
 }
+
+/** Quem adicionou ou, se alguém mudou quantidade, nome ou observação depois, quem editou por último. Marcar e trocar a ordem não contam. */
+export const quemMexeu = (i: Pick<ItemMercado, 'por' | 'ed'>) => i.ed ?? i.por;
+export const txtQuem = (i: Pick<ItemMercado, 'por' | 'ed'>) => `${i.por} adicionou${i.ed ? (i.ed === i.por ? ' e editou' : ` · ${i.ed} editou`) : ''}`;
 
 export const txtQtd = (i: Pick<ItemMercado, 'q' | 'un'>) => (i.q ? i.q.toLocaleString('pt-BR') + ' ' + (i.un || 'un') : '');
 export const plural = (n: number) => (n === 1 ? '1 item' : n + ' itens');
