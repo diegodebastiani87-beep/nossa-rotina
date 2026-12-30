@@ -100,11 +100,12 @@ public class WidgetMercado extends AppWidgetProvider {
         v.setPendingIntentTemplate(R.id.lista, PendingIntent.getBroadcast(ctx, 1, new Intent(ctx, WidgetMercado.class).setAction(MARCAR),
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
 
-        v.setViewVisibility(R.id.pe, pegos + falta > 0 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.pe, pegos > 0 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.organizar, pegos + falta > 0 ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.carrinho, pegos == 0 ? "" : ver ? "Voltar para a lista" : "No carrinho: " + pegos);
         v.setOnClickPendingIntent(R.id.carrinho, aviso(ctx, VER));
         v.setOnClickPendingIntent(R.id.organizar, janela(ctx, Organizar.class));
-        v.setViewVisibility(R.id.concluir, pegos > 0 ? View.VISIBLE : View.INVISIBLE);
+        v.setViewVisibility(R.id.concluir, pegos > 0 ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.concluir, site(ctx, "#lancar?fechar=1&mercado=1"));
         return v;
     }
