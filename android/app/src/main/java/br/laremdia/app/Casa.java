@@ -27,7 +27,11 @@ import java.util.Map;
  * por LigarWidget, e obedece às mesmas regras do banco. Tudo é guardado no celular: marcar funciona sem internet e sobe depois.
  */
 final class Casa {
-    static final class Item { String id, n, un = "", obs = "", por = ""; double q, ord; boolean ok; }
+    static final class Item {
+        String id, n, un = "", obs = "", por = "", ed = ""; double q, ord; boolean ok;
+        /** Quem adicionou ou, se alguém mudou nome, quantidade ou observação depois, quem editou por último. */
+        String mexeu() { return ed.isEmpty() ? por : ed; }
+    }
     static final class NoDia {
         String data, hora, titulo, quem;
         /** Quando acontece, em milissegundos (0 = sem hora). */
@@ -45,6 +49,7 @@ final class Casa {
     static final class Recusado extends IOException { final int codigo; Recusado(int c) { super("HTTP " + c); codigo = c; } }
 
     static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+    static String eu(Context ctx) { return prefs(ctx).getString("quem", "Diego"); }
     static boolean ligado(Context ctx) { return prefs(ctx).contains("token"); }
     /** Hoje + n dias, em AAAA-MM-DD. */
     static String dia(int n) { java.util.Calendar c = java.util.Calendar.getInstance(); c.add(java.util.Calendar.DATE, n); return new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime()); }
@@ -57,7 +62,7 @@ final class Casa {
             JSONObject o = m.optJSONObject(id);
             if (o == null || o.optString("n").isEmpty()) continue; // item apagado por um enquanto o outro marcava
             Item i = new Item();
-            i.id = id; i.n = o.optString("n"); i.un = o.optString("un"); i.obs = o.optString("obs"); i.por = o.optString("por");
+            i.id = id; i.n = o.optString("n"); i.un = o.optString("un"); i.obs = o.optString("obs"); i.por = o.optString("por"); i.ed = o.optString("ed");
             i.q = o.optDouble("q", 0); if (!(i.q > 0)) i.q = 0;
             i.ord = o.optDouble("ord", 0); i.ok = o.optBoolean("ok");
             l.add(i);
@@ -85,18 +90,32 @@ final class Casa {
 
     // ===== mudanças: valem na hora no celular e entram na fila de envio =====
     static void marcar(Context ctx, String id, boolean ok) { mudar(ctx, id, campos("ok", ok)); }
-    static void quantidade(Context ctx, String id, double q, String un) { mudar(ctx, id, campos("q", q > 0 ? q : JSONObject.NULL, "un", un)); }
-    static void detalhes(Context ctx, String id, double q, String un, String obs) { mudar(ctx, id, campos("q", q > 0 ? q : JSONObject.NULL, "un", un, "obs", obs)); }
+    static void quantidade(Context ctx, String id, double q, String un) { mudar(ctx, id, campos("q", q > 0 ? q : JSONObject.NULL, "un", un, "ed", eu(ctx))); }
+    static void renomear(Context ctx, String id, String n) { mudar(ctx, id, campos("n", n, "ed", eu(ctx))); }
+    static void detalhes(Context ctx, String id, double q, String un, String obs) { mudar(ctx, id, campos("q", q > 0 ? q : JSONObject.NULL, "un", un, "obs", obs, "ed", eu(ctx))); }
+    /** Inclui (ou devolve para a lista o que já estava nela). Devolve o aviso, se houver o que avisar. */
+    static String incluir(Context ctx, String nome, Produtos.Texto t, String[] catalogo) {
+        String certo = Produtos.nome(nome, catalogo, usos(ctx));
+        Item ja = achar(ctx, certo);
+        if (ja == null) { adicionar(ctx, certo, t.q, t.un); return null; }
+        if (ja.ok) marcar(ctx, ja.id, false);
+        if (ja.ok || t.q > 0) quantidade(ctx, ja.id, t.q, t.un);
+        return ja.n + (ja.ok ? " voltou para a lista" : " já está na lista");
+    }
     static void adicionar(Context ctx, String nome, double q, String un) {
         String abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
         SecureRandom s = new SecureRandom(); StringBuilder id = new StringBuilder();
         for (int k = 0; k < 20; k++) id.append(abc.charAt(s.nextInt(abc.length())));
         double ord = 0; for (Item i : itens(ctx)) ord = Math.max(ord, i.ord);
-        mudar(ctx, id.toString(), campos("n", nome, "q", q > 0 ? q : JSONObject.NULL, "un", un, "obs", "", "por", prefs(ctx).getString("quem", "Diego"), "ok", false, "ord", ord + 1));
+        mudar(ctx, id.toString(), campos("n", nome, "q", q > 0 ? q : JSONObject.NULL, "un", un, "obs", "", "por", eu(ctx), "ok", false, "ord", ord + 1));
     }
     static void tirar(Context ctx, String id) { mudar(ctx, id, null); }
     /** Desfazer: o item volta como estava. */
-    static void repor(Context ctx, Item i) { mudar(ctx, i.id, campos("n", i.n, "q", i.q > 0 ? i.q : JSONObject.NULL, "un", i.un, "obs", i.obs, "por", i.por, "ok", i.ok, "ord", i.ord)); }
+    static void repor(Context ctx, Item i) {
+        JSONObject c = campos("n", i.n, "q", i.q > 0 ? i.q : JSONObject.NULL, "un", i.un, "obs", i.obs, "por", i.por, "ok", i.ok, "ord", i.ord);
+        try { if (!i.ed.isEmpty()) c.put("ed", i.ed); } catch (JSONException e) { throw new IllegalStateException(e); }
+        mudar(ctx, i.id, c);
+    }
     static void ordenar(Context ctx, List<String> ids) {
         Map<String, JSONObject> m = new LinkedHashMap<>();
         int k = 0;

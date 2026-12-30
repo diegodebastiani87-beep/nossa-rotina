@@ -128,13 +128,14 @@
         </receiver>
         <service android:name=".ListaMercado" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".Sincronizar" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- invisível: decide o que fazer com o toque numa linha do widget -->
         <activity
-            android:name=".Adicionar"
+            android:name=".Toque"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="br.laremdia.app.janela"
-            android:theme="@style/Janela" />
+            android:noHistory="true"
+            android:taskAffinity="br.laremdia.app.toque"
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity
             android:name=".Organizar"
             android:excludeFromRecents="true"

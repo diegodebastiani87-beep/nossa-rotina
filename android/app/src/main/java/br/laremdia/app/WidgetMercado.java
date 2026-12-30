@@ -14,9 +14,9 @@ import android.widget.RemoteViews;
 
 import java.util.List;
 
-/** Widget "Mercado e dia": compromissos de hoje em cima, lista embaixo. O botão Novo lança gasto, compromisso ou tarefa e volta para a tela inicial. */
+/** Widget "Mercado e dia": a barra Novo (gasto, compromisso ou tarefa), os compromissos de hoje, a lista e, no rodapé, o carrinho com o Concluir. */
 public class WidgetMercado extends AppWidgetProvider {
-    static final String MARCAR = "br.laremdia.app.MARCAR", VER = "br.laremdia.app.VER", ATUALIZAR = "br.laremdia.app.ATUALIZAR", PINTAR = "br.laremdia.app.PINTAR", ID = "id";
+    static final String VER = "br.laremdia.app.VER", ATUALIZAR = "br.laremdia.app.ATUALIZAR", PINTAR = "br.laremdia.app.PINTAR";
     private static final int[] LINHA = {R.id.dia1, R.id.dia2, R.id.dia3}, HORA = {R.id.hora1, R.id.hora2, R.id.hora3}, TITULO = {R.id.titulo1, R.id.titulo2, R.id.titulo3}, QUEM = {R.id.quem1, R.id.quem2, R.id.quem3};
 
     @Override
@@ -25,13 +25,14 @@ public class WidgetMercado extends AppWidgetProvider {
     @Override
     public void onDisabled(Context ctx) { Sincronizar.parar(ctx); ((AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE)).cancel(aviso(ctx, PINTAR)); Casa.desligar(ctx); }
 
+    /** Mudou de tamanho: refaz a conta do espaço em branco. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager g, int id, android.os.Bundle o) { pintar(ctx); }
+
     @Override
     public void onReceive(Context ctx, Intent i) {
         String a = i.getAction();
-        if (MARCAR.equals(a)) {
-            Casa.Item x = Casa.item(ctx, i.getStringExtra(ID));
-            if (x != null) Casa.marcar(ctx, x.id, !x.ok);
-        } else if (PINTAR.equals(a)) { pintar(ctx); return; // chegou a hora de destacar (ou de tirar o destaque)
+        if (PINTAR.equals(a)) { pintar(ctx); return; // chegou a hora de destacar (ou de tirar o destaque)
         } else if (VER.equals(a)) {
             Casa.prefs(ctx).edit().putBoolean("ver", !Casa.prefs(ctx).getBoolean("ver", false)).commit();
             pintar(ctx); return;
@@ -84,35 +85,37 @@ public class WidgetMercado extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.dia, site(ctx, "#agenda"));
         v.setOnClickPendingIntent(R.id.mais, janela(ctx, Semana.class));
         v.setOnClickPendingIntent(R.id.novo, janela(ctx, Novo.class));
+        v.setOnClickPendingIntent(R.id.novo_gasto, site(ctx, Novo.GASTO)); v.setOnClickPendingIntent(R.id.novo_compromisso, site(ctx, Novo.COMPROMISSO)); v.setOnClickPendingIntent(R.id.novo_tarefa, site(ctx, Novo.TAREFA));
 
         int pegos = Casa.itens(ctx, true).size(), falta = Casa.itens(ctx, false).size();
         boolean ver = vendoCarrinho(ctx);
         v.setTextViewText(R.id.conta, Produtos.itens(falta));
         v.setOnClickPendingIntent(R.id.mercado, site(ctx, "#mercado"));
         v.setOnClickPendingIntent(R.id.atualizar, aviso(ctx, ATUALIZAR));
-        v.setOnClickPendingIntent(R.id.adicionar, janela(ctx, Adicionar.class));
 
         Intent s = new Intent(ctx, ListaMercado.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         s.setData(Uri.parse(s.toUri(Intent.URI_INTENT_SCHEME)));
         v.setRemoteAdapter(R.id.lista, s);
-        v.setEmptyView(R.id.lista, R.id.vazia);
-        v.setTextViewText(R.id.vazia, pegos > 0 ? "Tudo no carrinho." : "Nada para comprar.");
-        // o toque na linha completa este pedido com o id do item, por isso precisa ser "mutável"
-        v.setPendingIntentTemplate(R.id.lista, PendingIntent.getBroadcast(ctx, 1, new Intent(ctx, WidgetMercado.class).setAction(MARCAR),
+        // cada linha completa este pedido com o que fazer (Toque.java), por isso precisa ser "mutável"
+        v.setPendingIntentTemplate(R.id.lista, PendingIntent.getActivity(ctx, 1, new Intent(ctx, Toque.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
 
         v.setViewVisibility(R.id.pe, pegos > 0 ? View.VISIBLE : View.GONE);
-        v.setViewVisibility(R.id.organizar, pegos + falta > 0 ? View.VISIBLE : View.GONE);
-        v.setTextViewText(R.id.carrinho, pegos == 0 ? "" : ver ? "Voltar para a lista" : "No carrinho: " + pegos);
+        v.setTextViewText(R.id.carrinho, pegos == 0 ? "" : ver ? "Voltar para a lista" : "No carrinho (" + pegos + ")");
+        v.setTextViewCompoundDrawablesRelative(R.id.carrinho, ver ? R.drawable.baixo : R.drawable.cima, 0, 0, 0);
         v.setOnClickPendingIntent(R.id.carrinho, aviso(ctx, VER));
-        v.setOnClickPendingIntent(R.id.organizar, janela(ctx, Organizar.class));
-        v.setViewVisibility(R.id.concluir, pegos > 0 ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.concluir, site(ctx, "#lancar?fechar=1&mercado=1"));
         return v;
     }
     @SuppressWarnings("deprecation") private static int cor(Context ctx, int id) { return ctx.getResources().getColor(id); }
     /** O widget está na tela, mas ainda sem o login do app. */
     static boolean faltaLigar(Context ctx) { return !Casa.ligado(ctx) && AppWidgetManager.getInstance(ctx).getAppWidgetIds(new ComponentName(ctx, WidgetMercado.class)).length > 0; }
+    /** Quantas linhas em branco cabem depois da lista, para o toque ali também abrir a lista (alturas em dp do widget_mercado.xml). */
+    static int sobra(Context ctx, int id, int itens) {
+        int alt = AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0), dia = Math.min(LINHA.length, Casa.deHoje(ctx).size());
+        int usado = 76 + 57 + (dia > 0 ? 12 + 30 * dia : 0) + 58 + (Casa.itens(ctx, true).isEmpty() ? 0 : 58) + itens * 46 + 54;
+        return Math.max(0, Math.min(12, (alt - usado) / 46));
+    }
     static boolean vendoCarrinho(Context ctx) { return Casa.prefs(ctx).getBoolean("ver", false) && !Casa.itens(ctx, true).isEmpty(); }
 
     private static final int FIXO = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="10dp" android:paddingBottom="4dp">
+    <TextView android:id="@+id/nome" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/w_texto" android:textSize="14sp" android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Toque na bolinha para devolver à lista" android:textColor="@color/w_fraco" android:textSize="12sp" />
+</LinearLayout>

@@ -10,15 +10,17 @@ import android.widget.TextView;
 
 /** Botão "Novo" do widget: escolhe gasto, compromisso ou tarefa. O app abre no formulário e, ao salvar, volta para a tela do celular. */
 public class Novo extends Janela {
+    static final String GASTO = "#lancar?fechar=1", COMPROMISSO = "#agenda?novo=compromisso", TAREFA = "#agenda?novo=tarefa";
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (raiz == null) return;
         cabecalho("O que incluir?", "Cancelar");
         LinearLayout l = new LinearLayout(this);
-        opcao(l, "Gasto", R.drawable.novo_gasto, "#lancar?fechar=1");
-        opcao(l, "Compromisso", R.drawable.novo_compromisso, "#agenda?novo=compromisso");
-        opcao(l, "Tarefa", R.drawable.novo_tarefa, "#agenda?novo=tarefa");
+        opcao(l, "Gasto", R.drawable.novo_gasto, GASTO);
+        opcao(l, "Compromisso", R.drawable.novo_compromisso, COMPROMISSO);
+        opcao(l, "Tarefa", R.drawable.novo_tarefa, TAREFA);
         raiz.addView(l);
     }
     private void opcao(LinearLayout l, String nome, int icone, String onde) {
