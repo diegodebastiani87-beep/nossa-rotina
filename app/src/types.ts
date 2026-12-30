@@ -14,7 +14,7 @@ export const FORMAS_PAGAMENTO: { valor: FormaPagamento; icone: string; curto: st
 
 export interface Categoria { nome: string; cor: string; subs: string[] }
 /** banco: opcional (v2), só para o visual do cartão; o app antigo ignora o campo. */
-export interface Cartao { nome: string; fechamento: number; vencimento: number; banco?: string }
+export interface Cartao { nome: string; fechamento: number; vencimento: number; banco?: string; favorito?: boolean }
 
 export interface Gasto {
   id: string;

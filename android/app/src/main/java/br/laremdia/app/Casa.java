@@ -95,6 +95,8 @@ final class Casa {
         mudar(ctx, id.toString(), campos("n", nome, "q", q > 0 ? q : JSONObject.NULL, "un", un, "obs", "", "por", prefs(ctx).getString("quem", "Diego"), "ok", false, "ord", ord + 1));
     }
     static void tirar(Context ctx, String id) { mudar(ctx, id, null); }
+    /** Desfazer: o item volta como estava. */
+    static void repor(Context ctx, Item i) { mudar(ctx, i.id, campos("n", i.n, "q", i.q > 0 ? i.q : JSONObject.NULL, "un", i.un, "obs", i.obs, "por", i.por, "ok", i.ok, "ord", i.ord)); }
     static void ordenar(Context ctx, List<String> ids) {
         Map<String, JSONObject> m = new LinkedHashMap<>();
         int k = 0;

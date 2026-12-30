@@ -13,11 +13,17 @@ export function ParaLancar({ lancar }: { lancar: (d: DadosBanco) => void }) {
   const { gastos, apelidos, carregado, hoje } = useCasa();
   const toast = useToast();
   const [todas, setTodas] = useState(false);
+  const [aberto, setAberto] = useState(false); // fechado, mostra só a quantidade: os valores não aparecem de cara
   if (!itens.length || !carregado) return null;
+  if (!aberto) return (
+    <button type="button" className="ag-inicio mk-inicio" aria-expanded={false} onClick={() => setAberto(true)}>
+      <Icone nome="cartao" tam={18} /><b>Para lançar</b><span>{itens.length === 1 ? '1 compra' : `${itens.length} compras`}</span><em>Ver<Icone nome="dir" tam={16} /></em>
+    </button>
+  );
   const h = isoDia(hoje), vis = todas ? itens : itens.slice(0, 3);
   return (
     <section className="ag-inicio paralancar">
-      <div className="ai-cab"><h2><Icone nome="cartao" tam={18} /> Para lançar</h2><span className="tag">{itens.length}</span></div>
+      <div className="ai-cab"><h2><Icone nome="cartao" tam={18} /> Para lançar</h2><button onClick={() => setAberto(false)} aria-expanded={true}>Fechar</button></div>
       <div className="note">Compras que o banco avisou neste celular. Só você vê.</div>
       {vis.map(d => {
         const nome = acharApelido(apelidos, d.local)?.nome ?? (nomeBonito(d.local) || 'Compra'), igual = jaLancada(gastos, d);

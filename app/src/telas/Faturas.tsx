@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useCasa } from '../data/store';
-import { brl, fmtDiaMes, idxLongo, ymIdx } from '../lib/datas';
+import { fmtDiaMes, idxLongo, ymIdx } from '../lib/datas';
 import { comprasParceladas } from '../lib/consultas';
 import { ehCredito, ehReembolso, type Gasto } from '../types';
 import { Seg } from '../ui/base';
+import { Din } from '../ui/din';
 import { varsCartao, Icone, PessoaRot, Rot } from '../ui/icones';
 import { useAcoes } from './Acoes';
 import { Parcelas } from './Parcelas';
@@ -50,8 +51,8 @@ export function Faturas({ sub, setSub, mes, setMes, abertas, alternar }: {
                   <div className="cc-top"><b>{nome}</b><span className="cc-st">{st}</span></div>
                   <span className="cc-chip" />
                   <div className="cc-k">Total da fatura</div>
-                  <div className="cc-v num">{brl(tot)}</div>
-                  {re > 0 && <div className="cc-re"><Icone nome="estorno" tam={13} traco={2.2} /> Estornos −{brl(re)}</div>}
+                  <div className="cc-v num"><Din v={tot} /></div>
+                  {re > 0 && <div className="cc-re"><Icone nome="estorno" tam={13} traco={2.2} /> Estornos −<Din v={re} /></div>}
                   <div className="cc-bot">
                     <span>{c ? `Fecha dia ${c.fechamento} · vence ${venc}` : 'Cartão não cadastrado'}</span>
                     <span className="cc-tg">{ls.length ? <>{ls.length} itens <Icone nome="dir" tam={15} traco={2.2} /></> : 'Sem lançamentos'}</span>
@@ -60,8 +61,8 @@ export function Faturas({ sub, setSub, mes, setMes, abertas, alternar }: {
                 {ab && ls.length > 0 && (
                   <div className="fcard-b">
                     <div className="fsub">
-                      <span><PessoaRot p="Diego" tam={18} /><b className="num">{brl(ls.filter(g => g.usuario === 'Diego').reduce((s, g) => s + vl(g), 0))}</b></span>
-                      <span><PessoaRot p="Eliane" tam={18} /><b className="num">{brl(ls.filter(g => g.usuario === 'Eliane').reduce((s, g) => s + vl(g), 0))}</b></span>
+                      <span><PessoaRot p="Diego" tam={18} /><b className="num"><Din v={ls.filter(g => g.usuario === 'Diego').reduce((s, g) => s + vl(g), 0)} /></b></span>
+                      <span><PessoaRot p="Eliane" tam={18} /><b className="num"><Din v={ls.filter(g => g.usuario === 'Eliane').reduce((s, g) => s + vl(g), 0)} /></b></span>
                       <span><Rot ic="documento" tam={15}>{ls.length} lançamentos</Rot></span>
                     </div>
                     {ls.map(g => (
@@ -69,10 +70,10 @@ export function Faturas({ sub, setSub, mes, setMes, abertas, alternar }: {
                         <span className="d">{fmtDiaMes(g.data)}</span>
                         <span style={{ minWidth: 0 }}>{ehReembolso(g) && <span className="ic-in ok"><Icone nome="estorno" tam={14} /></span>}{g.descricao} {g.parcelaTotal ? <span className={'pp' + (g.antecipada ? ' ant' : '')}>{g.parcelaAtual}/{g.parcelaTotal}{g.antecipada ? ' antecipada' : ''}</span> : null}
                           <span className="s"><span className={'who ' + (g.usuario === 'Diego' ? 'd' : 'e')} /> {g.usuario}{g.observacao ? ` · ${g.observacao}` : ''}{g.ajusteFatura ? ' · fatura ajustada' : ''}</span></span>
-                        <b className="num" style={ehReembolso(g) ? { color: 'var(--success)' } : undefined}>{ehReembolso(g) ? '−' : ''}{brl(g.valor)}</b>
+                        <b className="num" style={ehReembolso(g) ? { color: 'var(--success)' } : undefined}>{ehReembolso(g) ? '−' : ''}<Din v={g.valor} /></b>
                       </button>
                     ))}
-                    <div className="ffoot"><span>Total</span><span className="num">{brl(tot)}</span></div>
+                    <div className="ffoot"><span>Total</span><span className="num"><Din v={tot} /></span></div>
                   </div>
                 )}
               </div>

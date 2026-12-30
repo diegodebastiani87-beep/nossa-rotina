@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useDia } from '../data/dia';
 import { useCasa } from '../data/store';
-import { brl, DIAS_SEMANA, MESES, nomeMes } from '../lib/datas';
+import { DIAS_SEMANA, idxLongo, MESES } from '../lib/datas';
 import { aplicarFiltros, buscarTexto, itensDoMes, soma, somaDe, type Item, type ModoMes } from '../lib/consultas';
 import { FORMAS_PAGAMENTO, type FormaPagamento, type Pessoa } from '../types';
-import { Chips, Seg } from '../ui/base';
-import { PessoaRot, Rot } from '../ui/icones';
+import { Chips, Seg, Sheet } from '../ui/base';
+import { Din } from '../ui/din';
+import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { LancSwipe } from './LancRow';
 
-export function Lancamentos({ mes }: { mes: number }) {
+export function Lancamentos({ mes, setMes, mesHoje }: { mes: number; setMes: (m: number) => void; mesHoje: number }) {
   const { gastos, cartoes } = useCasa();
   const [pessoa, setPessoa] = useState<Pessoa | ''>('');
   const [modo, setModo] = useState<ModoMes>('compra');
@@ -29,32 +30,52 @@ export function Lancamentos({ mes }: { mes: number }) {
   const porDia = new Map<string, Item[]>();
   mostrar.forEach(x => porDia.set(x.data, [...(porDia.get(x.data) ?? []), x]));
 
+  const [filtrando, setFiltrando] = useState(false);
+  const fecharFiltros = useCallback(() => setFiltrando(false), []);
+  const d = Math.max(0, somaDe(it, 'Diego')), e = Math.max(0, somaDe(it, 'Eliane')), base = d + e;
+  const ativos: [string, string, () => void][] = [];
+  if (pessoa) ativos.push(['p', pessoa, () => setPessoa('')]);
+  if (pag) ativos.push(['f', FORMAS_PAGAMENTO.find(x => x.valor === pag)?.curto ?? pag, () => setPag('')]);
+  if (pag === 'Cartão Crédito' && cartao) ativos.push(['c', cartao, () => setCartao('')]);
+  if (modo === 'fatura' && !busca) ativos.push(['m', 'Mês da fatura', () => setModo('compra')]);
+  const nFiltros = ativos.length;
+  const limpar = () => { setPessoa(''); setPag(''); setCartao(''); setModo('compra'); };
+
   return (
     <>
-      <input type="search" className="inp busca" aria-label="Buscar nos gastos" placeholder="Buscar: Barbearia, Tigrão…" autoComplete="off" enterKeyHint="search" value={texto}
-        onChange={e => { setTexto(e.target.value); setLimite(100); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-      <div className="card">
-        <div className="totbar">
-          <div><div className="note">{busca ? `${it.length} ${it.length === 1 ? 'lançamento' : 'lançamentos'} em todo o período` : `Total de ${nomeMes(mes)}`}{pessoa || pag ? ' (filtrado)' : ''}</div><div className="big num">{brl(soma(it))}</div></div>
-          <div className="p"><span className="who d" />Diego<b className="num">{brl(somaDe(it, 'Diego'))}</b></div>
-          <div className="p"><span className="who e" />Eliane<b className="num">{brl(somaDe(it, 'Eliane'))}</b></div>
+      <div className="card lc-topo">
+        <div className="lc-lin">{busca ? <b className="lc-periodo">Todo o período</b> : <div className="lc-mes">
+          <button type="button" onClick={() => setMes(mes - 1)} aria-label="Mês anterior"><Icone nome="esq" tam={18} /></button><b>{idxLongo(mes)}</b>
+          <button type="button" onClick={() => setMes(mes + 1)} disabled={mes >= mesHoje} aria-label="Próximo mês"><Icone nome="dir" tam={18} /></button>
+        </div>}<span className="note">{it.length === 1 ? '1 lançamento' : `${it.length} lançamentos`}</span></div>
+        <div className="lc-tot num"><Din v={soma(it)} /></div>
+        <div className="lc-barra" aria-hidden="true">{base > 0 && <><i className="d" style={{ flexGrow: d }} /><i className="e" style={{ flexGrow: e }} /></>}</div>
+        <div className="lc-lin lc-pes">{([['Diego', d, 'd'], ['Eliane', e, 'e']] as const).map(([p, v, c]) => <span key={p}><i className={'who ' + c} />{p} <b className="num">{base > 0 ? Math.round(v / base * 100) : 0}%</b> <span className="num"><Din v={somaDe(it, p)} /></span></span>)}</div>
+      </div>
+      <div className="lc-busca">
+        <input type="search" className="inp" aria-label="Buscar nos gastos" placeholder="Buscar gasto" autoComplete="off" enterKeyHint="search" value={texto}
+          onChange={ev => { setTexto(ev.target.value); setLimite(100); }} onKeyDown={ev => { if (ev.key === 'Enter') ev.currentTarget.blur(); }} />
+        <button type="button" className={'lc-filtro' + (nFiltros ? ' on' : '')} aria-haspopup="dialog" onClick={() => setFiltrando(true)}><Icone nome="filtro" tam={18} />Filtros{nFiltros > 0 && <b>{nFiltros}</b>}</button>
+      </div>
+      {nFiltros > 0 && <div className="lc-ativos">{ativos.map(([k, rot, tirar]) => <button key={k} type="button" onClick={tirar} aria-label={'Tirar filtro: ' + rot}>{rot}<Icone nome="x" tam={14} /></button>)}</div>}
+      {filtrando && <Sheet onClose={fecharFiltros} titulo="Filtros">
+        <div className="lc-folha">
+          <h3>Filtros</h3>
+          <div><span className="l">Quem</span><Chips valor={pessoa} onChange={setPessoa} opcoes={[['', <Rot key="t" ic="usuarios">Todos</Rot>], ['Diego', <PessoaRot key="d" p="Diego" />], ['Eliane', <PessoaRot key="e" p="Eliane" />]]} /></div>
+          <div><span className="l">Pagamento</span><Chips valor={pag} onChange={setPag} opcoes={[['', 'Todos'], ...FORMAS_PAGAMENTO.map(x => [x.valor, <Rot key={x.valor} ic={x.icone}>{x.curto}</Rot>] as [FormaPagamento, ReactNode])]} /></div>
+          {pag === 'Cartão Crédito' && <div><span className="l">Cartão</span><Chips valor={cartao} onChange={setCartao} opcoes={[['', 'Todos'], ...cartoes.map(c => [c.nome, c.nome] as [string, ReactNode])]} /></div>}
+          {!busca && <div><span className="l">Contar pelo</span><Seg valor={modo} onChange={setModo} opcoes={[['compra', 'Mês da compra'], ['fatura', 'Mês da fatura']]} /></div>}
+          <button type="button" className="btn" onClick={fecharFiltros}>Ver {it.length === 1 ? '1 lançamento' : `${it.length} lançamentos`}</button>
+          {nFiltros > 0 && <button type="button" className="btn sec2" onClick={limpar}>Limpar filtros</button>}
         </div>
-      </div>
-      <div className="filtrobar">
-        <Chips valor={pessoa} onChange={setPessoa} opcoes={[['', <Rot key="t" ic="usuarios">Todos</Rot>], ['Diego', <PessoaRot key="d" p="Diego" />], ['Eliane', <PessoaRot key="e" p="Eliane" />]]} />
-        {!busca && <Seg className="minitog" valor={modo} onChange={setModo} opcoes={[['compra', <Rot key="c" ic="sacola">Mês da compra</Rot>], ['fatura', <Rot key="f" ic="calendario">Mês da fatura</Rot>]]} />}
-      </div>
-      <div className="filtros" style={{ marginBottom: 12 }}>
-        <div><label className="l" htmlFor="lcPag">Pagamento</label><select className="inp" id="lcPag" value={pag} onChange={e => setPag(e.target.value as FormaPagamento | '')}><option value="">Todos</option>{FORMAS_PAGAMENTO.map(f => <option key={f.valor} value={f.valor}>{f.valor}</option>)}</select></div>
-        {pag === 'Cartão Crédito' && <div><label className="l" htmlFor="lcCar">Cartão</label><select className="inp" id="lcCar" value={cartao} onChange={e => setCartao(e.target.value)}><option value="">Todos</option>{cartoes.map(c => <option key={c.nome}>{c.nome}</option>)}</select></div>}
-      </div>
+      </Sheet>}
       <div className="card">
         {porDia.size ? <>
-          {[...porDia.entries()].map(([d, xs]) => { const dt = new Date(d + 'T12:00');
-            return <div key={d}><div className="dia"><span>{DIAS_SEMANA[dt.getDay()]}, {dt.getDate()} {MESES[dt.getMonth()]}{busca ? ` ${dt.getFullYear()}` : ''}</span><span className="num">{brl(soma(xs))}</span></div>
+          {[...porDia.entries()].map(([dia, xs]) => { const dt = new Date(dia + 'T12:00');
+            return <div key={dia}><div className="dia"><span>{DIAS_SEMANA[dt.getDay()]}, {dt.getDate()} {MESES[dt.getMonth()]}{busca ? ` ${dt.getFullYear()}` : ''}</span><span className="num"><Din v={soma(xs)} /></span></div>
               {xs.map(x => <LancSwipe key={x.id} g={x} modo={modoLista} />)}</div>; })}
           {it.length > mostrar.length && <button className="btn sec2" style={{ marginTop: 12 }} onClick={() => setLimite(limite + 100)}>Mostrar mais ({it.length - mostrar.length})</button>}
-          <div className="dica-sw">Deslize → para excluir, ← para editar. Ou toque/clique para ver as opções.</div>
+          <div className="dica-sw">Deslize → para excluir, ← para editar. Ou toque/clique para ver as opções. Toque em um valor desfocado para ver só ele.</div>
         </> : <div className="vazio">{busca ? 'Nada encontrado com esse texto.' : 'Nenhum lançamento neste mês.'}</div>}
       </div>
     </>
