@@ -7,6 +7,7 @@ const P: Record<string, ReactNode> = {
   grafico: <><path d="M3 20h18" /><rect x="5" y="11" width="3" height="6" rx="1" /><rect x="10.5" y="6" width="3" height="11" rx="1" /><rect x="16" y="13" width="3" height="4" rx="1" /></>,
   cartao: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 9.5h19M6 15h4" /></>,
   ajustes: <><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17" r="2" /></>,
+  filtro: <path d="M4 6h16M7 12h10M10 18h4" />,
   mais: <path d="M12 5v14M5 12h14" />,
   dir: <path d="m9 6 6 6-6 6" />,
   esq: <path d="m15 6-6 6 6 6" />,

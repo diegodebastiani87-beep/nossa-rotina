@@ -40,7 +40,7 @@ import { esquecerPendente, guardarPendente, lerPendente } from './lib/sessao';
 type Tela = 'inicio' | 'lancamentos' | 'lancar' | 'analise' | 'faturas' | 'agenda' | 'mercado' | 'ajustes';
 const TELAS: Record<Tela, { t: string; ic: string; mes: boolean }> = {
   inicio: { t: 'Início', ic: 'inicio', mes: false },
-  lancamentos: { t: 'Lançamentos', ic: 'lista', mes: true },
+  lancamentos: { t: 'Lançamentos', ic: 'lista', mes: false },
   lancar: { t: 'Novo gasto', ic: 'mais', mes: false },
   analise: { t: 'Análise', ic: 'grafico', mes: true },
   faturas: { t: 'Faturas', ic: 'cartao', mes: false },
@@ -200,7 +200,7 @@ export function App() {
           <Esqueleto />
         ) : <Suspense fallback={<Esqueleto />}>
           {tela === 'inicio' && <Inicio ir={ir} lancarCompra={lancarCompra} />}
-          {tela === 'lancamentos' && <Lancamentos mes={mes} />}
+          {tela === 'lancamentos' && <Lancamentos mes={mes} setMes={setMes} mesHoje={mesHoje} />}
           {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} cuidado={preset.cuidado} mercado={preset.mercado} aoConcluirMercado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('mercado'); }} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={aoSalvar /* fica na tela para lançar o próximo; vindo de "Para lançar", volta à lista */} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}
           {tela === 'faturas' && <Faturas sub={subFat} setSub={setSubFat} mes={mesFat ?? faturaAtual} setMes={setMesFat} abertas={fatAbertas}

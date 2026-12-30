@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useAgenda } from '../data/agenda';
 import { useDia } from '../data/dia';
 import { montarDia, txtQuando, type LinhaDia } from '../lib/dia';
@@ -37,7 +36,6 @@ export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: 
   const dia = useDia();
   const toast = useToast();
   const [semAberta, abrirSem] = useDobra('semana');
-  const [fraseToda, setFraseToda] = useState(false);
   const h = isoDia(hoje);
   const domingo = hoje.getDay() === 0;
   // resto da semana (até domingo); no domingo, mostra a semana que vem
@@ -74,8 +72,8 @@ export function AgendaInicio({ hoje, irAgenda, irDia }: { hoje: Date; irAgenda: 
         {semana.length > 4 && <button className="ai-mais" onClick={irAgenda}>+ {semana.length - 4} na agenda</button>}
       </> : <div className="ai-vazio">Nada marcado.</div>)}
 
-      <div className={'ai-frase' + (fraseToda ? ' toda' : '')}>
-        <p onClick={() => setFraseToda(!fraseToda)}>{frase}</p>
+      <div className="ai-frase">
+        <p>{frase}</p>
         <button onClick={() => void copiar()} aria-label="Copiar frase do dia"><Icone nome="documento" tam={16} /></button>
       </div>
     </section>

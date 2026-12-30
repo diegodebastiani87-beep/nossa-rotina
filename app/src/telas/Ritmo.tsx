@@ -1,6 +1,7 @@
+import { Din } from '../ui/din';
 import { useMemo } from 'react';
 import { useCasa } from '../data/store';
-import { brl, diasNoMes, hojeISO, mesDe, nomeMes } from '../lib/datas';
+import { diasNoMes, hojeISO, mesDe, nomeMes } from '../lib/datas';
 import { itensDoMes, soma, type Item } from '../lib/consultas';
 
 /** Acumulado do mês dia a dia (compras de antes do dia 1 que caíram neste mês entram no dia 1). */
@@ -32,7 +33,7 @@ export function Ritmo({ mes }: { mes: number }) {
         {pA && <path d={pA} className="l-atual" />}
         {pA && <circle cx={px(ate)} cy={py(curA[ate])} r="3.5" className="p-atual" />}
       </svg>
-      <div className="rc-leg"><span><i className="l1" />{nomeMes(mes)} <b className="num">{brl(curA[ate])}</b></span><span><i className="l2" />{nomeMes(mes - 1)} <b className="num">{brl(soma(compB))}</b></span></div>
+      <div className="rc-leg"><span><i className="l1" />{nomeMes(mes)} <b className="num"><Din v={curA[ate]} /></b></span><span><i className="l2" />{nomeMes(mes - 1)} <b className="num"><Din v={soma(compB)} /></b></span></div>
     </div>
   );
 }

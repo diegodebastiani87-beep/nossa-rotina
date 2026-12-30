@@ -407,7 +407,7 @@ select.inp { appearance: auto; }
 .catx .subs2 { padding: 0 0 12px 18px; display: grid; gap: 7px; }
 .catx .subs2 div { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 10px; align-items: center; font-size: .82em; color: var(--text-2); }
 .catx .subs2 .tr { height: 6px; grid-column: auto; }
-.catx .subs2 span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catx .subs2 div > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catx .ver { border: 0; background: none; color: var(--primary); font-weight: 700; font-size: .8em; justify-self: start; padding: 2px 0; }
 
 /* ===== detalhe do lançamento ===== */

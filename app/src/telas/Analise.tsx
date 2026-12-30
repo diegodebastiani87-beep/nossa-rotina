@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { usePrefs } from '../data/preferencias';
 import { useCasa } from '../data/store';
 import { brl, diasNoMes, idxCurto, idxLongo, idxYm, MESES, nomeMes } from '../lib/datas';
 import { agrupar, aplicarFiltros, itensDoMes, soma, somaDe, type Filtros, type Item, type ModoMes } from '../lib/consultas';
 import { FORMAS_PAGAMENTO, type FormaPagamento, type Pessoa } from '../types';
 import { Chips, Seg } from '../ui/base';
+import { Din } from '../ui/din';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { useAcoes } from './Acoes';
 import { corDa } from './LancRow';
@@ -26,6 +28,7 @@ export function Analise({ mes, setMes }: { mes: number; setMes: (m: number) => v
   const doMes = (m: number, ateDia?: number | null) => aplicarFiltros(itensDoMes(gastos, m, modo, ateDia), f);
   const it = useMemo(() => doMes(mes), [gastos, mes, modo, f]); // eslint-disable-line react-hooks/exhaustive-deps
   const tot = soma(it);
+  const parte = (p: Pessoa) => (tot > 0 ? Math.round(Math.max(0, somaDe(it, p)) / tot * 100) : 0);
 
   const exportarCSV = () => {
     const l = [['Data Compra', 'Mês Fatura', 'Tipo', 'Quem', 'Local', 'Categoria', 'Subcategoria', 'Forma de Pagamento', 'Cartão', 'Parcela', 'Detalhes', 'Valor']];
@@ -59,11 +62,11 @@ export function Analise({ mes, setMes }: { mes: number; setMes: (m: number) => v
         <Ritmo mes={mes} />
         <div className="grid2">
           <div className="card"><h2>Resumo</h2><div className="resumo">
-            <div><div className="k"><PessoaRot p="Diego" tam={18} /></div><div className="v num">{brl(somaDe(it, 'Diego'))}</div></div>
-            <div><div className="k"><PessoaRot p="Eliane" tam={18} /></div><div className="v num">{brl(somaDe(it, 'Eliane'))}</div></div>
-            <div><div className="k">Média diária</div><div className="v num">{brl(tot / (mes === mesHoje ? hoje.getDate() : diasNoMes(mes)))}</div></div>
+            <div><div className="k"><PessoaRot p="Diego" tam={18} /></div><div className="v num"><Din v={somaDe(it, 'Diego')} /><small className="pct">{parte('Diego')}%</small></div></div>
+            <div><div className="k"><PessoaRot p="Eliane" tam={18} /></div><div className="v num"><Din v={somaDe(it, 'Eliane')} /><small className="pct">{parte('Eliane')}%</small></div></div>
+            <div><div className="k">Média diária</div><div className="v num"><Din v={tot / (mes === mesHoje ? hoje.getDate() : diasNoMes(mes))} /></div></div>
             <div><div className="k">Lançamentos</div><div className="v num">{it.length}</div></div>
-            <div className="tot"><div className="k">Total de {nomeMes(mes)}</div><div className="v num">{brl(tot)}</div></div>
+            <div className="tot"><div className="k">Total de {nomeMes(mes)}</div><div className="v num"><Din v={tot} /></div></div>
           </div></div>
           <div className="card"><h2>Por forma de pagamento</h2><PorPagamento it={it} tot={tot} /></div>
         </div>
@@ -75,11 +78,11 @@ export function Analise({ mes, setMes }: { mes: number; setMes: (m: number) => v
             return <div key={o.chave} className={'catx' + (aberta ? ' open' : '')}>
               <button onClick={() => { const s = new Set(abertas); if (aberta) s.delete(o.chave); else s.add(o.chave); setAbertas(s); }}>
                 <span className="nm"><em><Icone nome="dir" tam={15} traco={2.2} /></em><i className="cat-c" style={{ background: cor }} />{o.chave}</span>
-                <span className="vl num">{brl(o.t)}<small>{tot ? Math.round(o.t / tot * 100) : 0}%</small></span>
+                <span className="vl num"><Din v={o.t} /><small>{tot ? Math.round(o.t / tot * 100) : 0}%</small></span>
                 <span className="tr"><i className="cat-c" style={{ width: `${tot ? Math.max(0, o.t / tot * 100) : 0}%`, background: cor }} /></span>
               </button>
               {aberta && <div className="subs2">
-                {agrupar(daCat, 'sub').map(s => <div key={s.chave}><span>{s.chave.split(' › ')[1]}</span><span className="tr"><i className="cat-c" style={{ width: `${o.t ? Math.max(0, s.t / o.t * 100) : 0}%`, background: cor, opacity: .7 }} /></span><b className="num">{brl(s.t)}</b></div>)}
+                {agrupar(daCat, 'sub').map(s => <div key={s.chave}><span>{s.chave.split(' › ')[1]}</span><span className="tr"><i className="cat-c" style={{ width: `${o.t ? Math.max(0, s.t / o.t * 100) : 0}%`, background: cor, opacity: .7 }} /></span><b className="num"><Din v={s.t} /><small className="pct">{o.t ? Math.round(s.t / o.t * 100) : 0}%</small></b></div>)}
                 <button className="ver" onClick={() => acoes.lista(`${o.chave} · ${nomeMes(mes)}`, [...daCat].sort((a, b) => b.data.localeCompare(a.data)), modo)}>Ver os {daCat.length} lançamentos →</button>
               </div>}
             </div>;
@@ -109,14 +112,14 @@ export function Analise({ mes, setMes }: { mes: number; setMes: (m: number) => v
           <Seg className="minitog" valor={nivel} onChange={setNivel} opcoes={[['cat', <Rot key="c" ic="pasta">Categoria</Rot>], ['sub', <Rot key="s" ic="camadas">Subcategoria</Rot>]]} />
           {podeDia && <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={mesmoDia} onChange={e => setMesmoDia(e.target.checked)} /><span className="sw" />Comparar só até o dia {hoje.getDate()} de cada mês (o mês atual ainda não acabou)</label>}
           <div className="cmpbox">
-            <div className="cur"><div className="k">{idxLongo(mes)}</div><div className="v num">{brl(tot)}</div><div className="q"><span className="rot"><span className="pes-av d">D</span>{brl(somaDe(it, 'Diego'))}</span><span className="rot"><span className="pes-av e">E</span>{brl(somaDe(it, 'Eliane'))}</span></div></div>
-            <div><div className="k">{rot}</div><div className="v num">{brl(tA)}</div><div className="q"><span className="rot"><span className="pes-av d">D</span>{brl(somaDe(ant, 'Diego'))}</span><span className="rot"><span className="pes-av e">E</span>{brl(somaDe(ant, 'Eliane'))}</span></div></div>
-            <div className="var"><span className="k">Variação</span><span className={'v num ' + (dif > 0 ? 'up' : 'down')}><Icone nome={dif > 0 ? 'sobe' : 'desce'} tam={15} traco={2.4} />{dif > 0 ? '+' : ''}{brl(dif)} <small>({dif > 0 ? '+' : ''}{pct.toFixed(1)}%)</small></span></div>
+            <div className="cur"><div className="k">{idxLongo(mes)}</div><div className="v num"><Din v={tot} /></div><div className="q"><span className="rot"><span className="pes-av d">D</span><Din v={somaDe(it, 'Diego')} /></span><span className="rot"><span className="pes-av e">E</span><Din v={somaDe(it, 'Eliane')} /></span></div></div>
+            <div><div className="k">{rot}</div><div className="v num"><Din v={tA} /></div><div className="q"><span className="rot"><span className="pes-av d">D</span><Din v={somaDe(ant, 'Diego')} /></span><span className="rot"><span className="pes-av e">E</span><Din v={somaDe(ant, 'Eliane')} /></span></div></div>
+            <div className="var"><span className="k">Variação</span><span className={'v num ' + (dif > 0 ? 'up' : 'down')}><Icone nome={dif > 0 ? 'sobe' : 'desce'} tam={15} traco={2.4} />{dif > 0 ? '+' : ''}<Din v={dif} /> <small>({dif > 0 ? '+' : ''}{pct.toFixed(1)}%)</small></span></div>
           </div>
           <div className="legend"><span><i style={{ background: 'var(--diego)' }} />Diego</span><span><i style={{ background: 'var(--eliane)' }} />Eliane</span><span>Barra clara = período comparado</span></div>
           {ks.map(k => { const a = pega(gA, k), b = pega(gB, k), d = a.t - b.t, p = b.t ? d / b.t * 100 : null;
             return <div key={k} className="cmprow"><div className="h"><span><i className="cat-c" style={{ background: corDa(categorias, a.categoria) }} />{k}</span><span className={(d > 0 ? 'up' : 'down') + ' num'}>{p === null ? 'novo' : <span className="rot" style={{ gap: 2 }}><Icone nome={d > 0 ? 'sobe' : 'desce'} tam={13} traco={2.4} />{d > 0 ? '+' : ''}{p.toFixed(0)}%</span>}</span></div>
-              <div className="bars"><span>{MESES[mes % 12]}</span>{barra(a)}<b className="num">{brl(a.t)}</b><span>{periodo === 'anterior' ? MESES[(mes - 1) % 12] : 'média'}</span>{barra(b, true)}<span className="num">{brl(b.t)}</span></div></div>; })}
+              <div className="bars"><span>{MESES[mes % 12]}</span>{barra(a)}<b className="num"><Din v={a.t} /></b><span>{periodo === 'anterior' ? MESES[(mes - 1) % 12] : 'média'}</span>{barra(b, true)}<span className="num"><Din v={b.t} /></span></div></div>; })}
           {!ks.length && <div className="vazio">Sem dados para comparar.</div>}
         </div>;
       })()}
@@ -129,11 +132,12 @@ function PorPagamento({ it, tot }: { it: Item[]; tot: number }) {
   if (!pg.length) return <div className="vazio">Sem dados.</div>;
   return <>
     <div className="paybar">{pg.map(([p, v]) => <i key={p.valor} title={p.valor} style={{ width: `${v / tot * 100}%`, background: CORES_PAG[p.valor] }} />)}</div>
-    <div className="paylist">{pg.map(([p, v]) => <div key={p.valor}><i style={{ background: CORES_PAG[p.valor] }} /><Rot ic={p.icone}>{p.valor}</Rot><b className="num">{brl(v)}</b><span className="p num">{Math.round(v / tot * 100)}%</span></div>)}</div>
+    <div className="paylist">{pg.map(([p, v]) => <div key={p.valor}><i style={{ background: CORES_PAG[p.valor] }} /><Rot ic={p.icone}>{p.valor}</Rot><b className="num"><Din v={v} /></b><span className="p num">{Math.round(v / tot * 100)}%</span></div>)}</div>
   </>;
 }
 
 function Evolucao({ meses, doMes, atual, emAndamento, setMes }: { meses: number[]; doMes: (m: number) => Item[]; atual: number; emAndamento: boolean; setMes: (m: number) => void }) {
+  const { oculto } = usePrefs();
   const vals = meses.map(m => { const xs = doMes(m); return { m, d: somaDe(xs, 'Diego'), e: somaDe(xs, 'Eliane') }; });
   const max = Math.max(1, ...vals.map(v => v.d + v.e));
   const media = vals.slice(0, 5).reduce((s, v) => s + v.d + v.e, 0) / 5;
@@ -143,12 +147,12 @@ function Evolucao({ meses, doMes, atual, emAndamento, setMes }: { meses: number[
       <h2>Últimos 6 meses <span className="note">{emAndamento ? 'mês em andamento' : <span className={vs > 0 ? 'up' : 'down'}><Icone nome={vs > 0 ? 'sobe' : 'desce'} tam={13} traco={2.4} />{vs > 0 ? '+' : ''}{vs.toFixed(0)}% vs média</span>}</span></h2>
       <div className="evo">
         {vals.map(v => { const t = v.d + v.e, h = Math.max(0, t) / max * 100;
-          return <button key={v.m} className={'c' + (v.m === atual ? ' cur' : '')} title={`${idxLongo(v.m)}: ${brl(t)}`} style={{ height: '100%' }} onClick={() => setMes(v.m)}>
-            <span className="tv num" style={{ bottom: `calc(${h}% + 4px)` }}>{(t / 1000).toFixed(1).replace('.', ',')} mil</span>
+          return <button key={v.m} className={'c' + (v.m === atual ? ' cur' : '')} title={oculto ? idxLongo(v.m) : `${idxLongo(v.m)}: ${brl(t)}`} style={{ height: '100%' }} onClick={() => setMes(v.m)}>
+            <span className="tv num" style={{ bottom: `calc(${h}% + 4px)` }}><Din v={t} txt={`${(t / 1000).toFixed(1).replace('.', ',')} mil`} /></span>
             <i style={{ height: `${Math.max(0, v.e) / max * 100}%`, background: 'var(--eliane)' }} />
             <i style={{ height: `${Math.max(0, v.d) / max * 100}%`, background: 'var(--diego)' }} />
           </button>; })}
-        {media > 0 && <div className="avg" style={{ bottom: `${media / max * (100 - 18 / 1.7)}%` }}><span>média {brl(media)}</span></div>}
+        {media > 0 && <div className="avg" style={{ bottom: `${media / max * (100 - 18 / 1.7)}%` }}><span>média <Din v={media} /></span></div>}
       </div>
       <div className="evo-x">{vals.map(v => <span key={v.m} className={v.m === atual ? 'cur' : ''}>{idxCurto(v.m)}</span>)}</div>
       <div className="legend"><span><i style={{ background: 'var(--diego)' }} />Diego</span><span><i style={{ background: 'var(--eliane)' }} />Eliane</span><span>- - - média dos 5 meses anteriores</span><span>Toque num mês para abrir</span></div>

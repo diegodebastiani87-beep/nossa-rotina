@@ -7,12 +7,13 @@ import {
 import { salvarCategorias, useCasa } from '../data/store';
 import { usePrefs } from '../data/preferencias';
 import { isoDia, somaDias } from '../lib/agenda';
-import { brl, fmtData } from '../lib/datas';
+import { fmtData } from '../lib/datas';
 import {
   aoRegistrar, custosDe, historicoPorData, montarDia, proximaRepeticao, REPETE, somaCustos, somaPeriodo, txtIntervalo, txtQuando, UNIDADES,
   type Cuidado, type LinhaDia, type Repete, type Tarefa, type Unidade, type Visibilidade
 } from '../lib/dia';
 import { Seg, Sheet, useToast } from '../ui/base';
+import { Din } from '../ui/din';
 import { Icone, IconeCategoria, Rot } from '../ui/icones';
 import { QuemVe, SoEu } from './QuemVe';
 import { Agenda, type AbrirAgenda } from './Agenda';
@@ -144,7 +145,7 @@ function Linha({ l, abrir }: { l: LinhaDia; abrir: (a: Aberto) => void }) {
           <span className="ag-t">{rev ? c.lembrete : c.nome}</span>
           <span className="ag-s"><span className="tag ok">{rev ? 'feito, tudo certo' : 'feito'}</span>{custos.length > 1 && <span className="tag">{custos.length} custos</span>}<SoEu vis={c.vis} /></span>
         </button>
-        {custos.length > 0 && <span className="md-v num">{brl(somaCustos(custos))}</span>}
+        {custos.length > 0 && <span className="md-v num"><Din v={somaCustos(custos)} /></span>}
       </div>
     );
   }
@@ -410,7 +411,7 @@ function Historico({ c, fechar, lancar, editar, fiz }: { c: Cuidado; fechar: () 
       <h3>{c.nome}</h3>
       <div className="note">{c.proxima ? `${c.revisao ? c.lembrete : 'Próximo'}: ${fmtData(c.proxima)}` : 'Sem data, até fazer'} · a cada {txtIntervalo(c)}</div>
       <div className="det">
-        <div><div className="k">Total em {ano}</div><div className="v num">{brl(somaCustos(doAno.map(d => ({ v: d.total }))))}</div></div>
+        <div><div className="k">Total em {ano}</div><div className="v num"><Din v={somaCustos(doAno.map(d => ({ v: d.total })))} /></div></div>
         <div><div className="k">Feito em {ano}</div><div className="v">{vezes} {vezes === 1 ? 'vez' : 'vezes'}</div></div>
       </div>
       <div className="md-hist">
@@ -419,12 +420,12 @@ function Historico({ c, fechar, lancar, editar, fiz }: { c: Cuidado; fechar: () 
             <summary>
               <Icone nome="dir" tam={16} />
               <span><b>{fmtData(d.data)}</b><small>{d.soRevisao ? 'Revisado, tudo certo' : d.custos.length ? `${d.custos.length} ${d.custos.length === 1 ? 'despesa' : 'despesas'}` : 'Sem custo'}</small></span>
-              {d.custos.length > 0 && <span className="md-total"><small>Total</small><b className="num">{brl(d.total)}</b></span>}
+              {d.custos.length > 0 && <span className="md-total"><small>Total</small><b className="num"><Din v={d.total} /></b></span>}
             </summary>
             <div className="md-custos">
               {d.custos.length ? <>
                 <div className="k">Detalhamento</div>
-                {d.custos.map(({ g, v }) => <div key={g.id} className="md-custo"><span>{g.observacao || g.descricao}<small>{g.observacao ? g.descricao + ' · ' : ''}{fmtData(g.data)}{g.parcelaTotal ? ` · ${g.parcelaTotal}x` : ''}</small></span><span className="num">{brl(v)}</span></div>)}
+                {d.custos.map(({ g, v }) => <div key={g.id} className="md-custo"><span>{g.observacao || g.descricao}<small>{g.observacao ? g.descricao + ' · ' : ''}{fmtData(g.data)}{g.parcelaTotal ? ` · ${g.parcelaTotal}x` : ''}</small></span><span className="num"><Din v={v} /></span></div>)}
               </> : <div className="note">{d.soRevisao ? 'Só revisão, sem serviço nem custo.' : 'Nenhuma despesa lançada.'}</div>}
               <div className="md-links">
                 {!d.soRevisao && <button type="button" className="linkbtn" onClick={() => { fechar(); lancar({ id: c.id, data: d.data, cada: c.cada, un: c.un }); }}>+ Adicionar custo</button>}

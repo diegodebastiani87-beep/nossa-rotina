@@ -1,8 +1,8 @@
 import { useCasa } from '../data/store';
-import { brl } from '../lib/datas';
 import { ehNovo, type Item } from '../lib/consultas';
 import { ehCredito, ehReembolso } from '../types';
 import { SwipeItem } from '../ui/base';
+import { Din } from '../ui/din';
 import { IconeCategoria } from '../ui/icones';
 import { useAcoes } from './Acoes';
 
@@ -28,8 +28,8 @@ export function LancRow({ g, modo = 'compra' }: { g: Item; modo?: 'compra' | 'fa
         <span className="s"><span className={'who ' + (g.usuario === 'Diego' ? 'd' : 'e')} /> {sub}{g.observacao ? ` · ${g.observacao}` : ''}</span>
       </span>
       <span className="v num" style={reemb ? { color: 'var(--success)' } : undefined}>
-        {reemb ? '−' : ''}{brl(valor)}
-        {inteiro && g.parcelaTotal ? <small style={{ color: 'var(--text-3)' }}>{g.parcelaTotal}x {brl(g.valor)}</small> : null}
+        {reemb ? '−' : ''}<Din v={valor} />
+        {inteiro && g.parcelaTotal ? <small style={{ color: 'var(--text-3)' }}>{g.parcelaTotal}x <Din v={g.valor} /></small> : null}
       </span>
     </div>
   );
