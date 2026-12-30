@@ -21,11 +21,13 @@ import java.util.Locale;
 /**
  * Escuta as notificações dos apps de banco e da carteira do Google/Samsung. Quando parece uma compra,
  * mostra o aviso "Lançar R$ X?" que abre o Lar em Dia com valor, local e cartão preenchidos.
- * Nada é enviado para fora do celular: o texto só vai para o app quando a pessoa toca no aviso.
+ * A compra também entra na Fila, para aparecer em "Para lançar" no app mesmo se o aviso for fechado.
+ * Nada é enviado para fora do celular: os dados só vão para o app aberto neste aparelho.
  */
 public class LeitorNotificacoes extends NotificationListenerService {
     static final String CANAL = "compras";
     static final String PREFS = "avisos";
+    static final String FILA = "fila";
     private static final long JANELA_MS = 5 * 60 * 1000; // banco + carteira avisam a mesma compra: junta em 5 min
 
     @Override
@@ -65,9 +67,12 @@ public class LeitorNotificacoes extends NotificationListenerService {
             if (c.dicaCartao.isEmpty()) c.dicaCartao = p.getString("ult_dica", "");
             if (c.finalCartao.isEmpty()) c.finalCartao = p.getString("ult_final", "");
         }
-        p.edit().putLong("ult_centavos", centavos).putLong("ult_quando", mesma ? p.getLong("ult_quando", quando) : quando)
+        long inicio = mesma ? p.getLong("ult_quando", quando) : quando;
+        c.id = centavos + "-" + inicio;
+        p.edit().putLong("ult_centavos", centavos).putLong("ult_quando", inicio)
             .putString("ult_local", c.local).putBoolean("ult_cortado", c.localCortado).putString("ult_banco", c.banco)
-            .putString("ult_dica", c.dicaCartao).putString("ult_final", c.finalCartao).apply();
+            .putString("ult_dica", c.dicaCartao).putString("ult_final", c.finalCartao)
+            .putString(FILA, Fila.guardar(p.getString(FILA, ""), c.id, inicio, dados(c, inicio), System.currentTimeMillis())).apply();
         avisar(ctx, c, quando, (int) (centavos % 1000000));
     }
 
@@ -108,15 +113,19 @@ public class LeitorNotificacoes extends NotificationListenerService {
     }
 
     static String endereco(Context ctx, LeitorCompra.Compra c, long quando) {
-        String base = ctx.getString(R.string.endereco_lancar); // .../v2/#lancar
-        StringBuilder s = new StringBuilder(base).append('?');
-        s.append("v=").append(String.format(Locale.ROOT, "%.2f", c.valor));
+        return ctx.getString(R.string.endereco_lancar) + "?" + dados(c, quando); // .../v2/#lancar?...
+    }
+
+    /** Dados da compra no formato que o app lê (app/src/lib/aviso-banco.ts). */
+    static String dados(LeitorCompra.Compra c, long quando) {
+        StringBuilder s = new StringBuilder("v=").append(String.format(Locale.ROOT, "%.2f", c.valor));
         if (!c.local.isEmpty()) s.append("&l=").append(cod(c.local));
         if (!c.banco.isEmpty()) s.append("&b=").append(cod(c.banco));
         if (!c.dicaCartao.isEmpty()) s.append("&c=").append(cod(c.dicaCartao));
         if (!c.finalCartao.isEmpty()) s.append("&f=").append(c.finalCartao);
         s.append("&t=").append(c.debito ? "debito" : "credito");
         s.append("&d=").append(new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(quando)));
+        if (!c.id.isEmpty()) s.append("&i=").append(c.id);
         return s.toString();
     }
 

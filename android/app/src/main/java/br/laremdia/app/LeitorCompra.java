@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 public final class LeitorCompra {
 
     public static final class Compra {
+        public String id = "";         // valor + hora do primeiro aviso: reconhece a mesma compra no app
         public double valor;
         public String local = "";
         public String banco = "";      // id do banco como no app (nubank, inter, ...)

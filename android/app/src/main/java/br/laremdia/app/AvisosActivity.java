@@ -39,7 +39,7 @@ public class AvisosActivity extends Activity {
         sv.addView(l);
 
         l.addView(texto("Lançar a partir do banco", 22, true, "#ffffff"));
-        l.addView(texto("Quando o Inter, Nubank, Mercado Pago ou a carteira do Google avisarem uma compra, o Lar em Dia mostra \"Lançar R$ X?\". Tocando, o lançamento abre com valor, local e cartão preenchidos; é só conferir a categoria e salvar.\n\nO texto das notificações fica só no seu celular.", 15, false, "#a3a9bf"));
+        l.addView(texto("Quando o Inter, Nubank, Mercado Pago ou a carteira do Google avisarem uma compra, o Lar em Dia mostra \"Lançar R$ X?\". Tocando, o lançamento abre com valor, local e cartão preenchidos; é só conferir a categoria e salvar.\n\nSe você fechar o aviso, a compra fica em \"Para lançar\", no Início do app.\n\nO texto das notificações fica só no seu celular.", 15, false, "#a3a9bf"));
 
         status = texto("", 15, true, "#ffffff");
         l.addView(status);
@@ -65,12 +65,12 @@ public class AvisosActivity extends Activity {
         testar.setOnClickListener(v -> {
             pedirPermissaoDeAviso();
             LeitorCompra.Compra c = LeitorCompra.ler("com.google.android.apps.walletnfcrel", "RESTAURANTE EXEMPLO", "R$ 12,34 com Inter ••0000");
-            if (c != null) LeitorNotificacoes.avisar(this, c, System.currentTimeMillis(), 1234);
+            if (c != null) LeitorNotificacoes.juntarEAvisar(this, c, System.currentTimeMillis());
         });
         l.addView(testar);
 
         Button abrirApp = botao("Abrir o Lar em Dia", false);
-        abrirApp.setOnClickListener(v -> { startActivity(new Intent(this, com.google.androidbrowserhelper.trusted.LauncherActivity.class)); finish(); });
+        abrirApp.setOnClickListener(v -> { startActivity(new Intent(this, Abrir.class)); finish(); });
         l.addView(abrirApp);
 
         setContentView(sv);

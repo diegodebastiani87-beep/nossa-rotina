@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://diegodebastiani87-beep.github.io/nossa-rotina/v2/#lancar?fechar=1"
-            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetClass="br.laremdia.app.Site"
             android:targetPackage="br.laremdia.app" />
     </shortcut>
     <shortcut

@@ -20,7 +20,7 @@
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
 
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:name=".Site"
             android:exported="true"
             android:label="@string/nome_app">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/endereco" />
@@ -31,12 +31,7 @@
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
             <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="br.laremdia.app.fileprovider" />
 
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atalhos" />
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -44,6 +39,28 @@
                 <data android:scheme="https" android:host="diegodebastiani87-beep.github.io" android:pathPrefix="/nossa-rotina" />
             </intent-filter>
         </activity>
+
+        <!-- toque no ícone (invisível): traz o app de volta ou abre, entregando as compras guardadas -->
+        <activity
+            android:name=".Abrir"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- o ícone mantém o nome antigo, para não sumir da tela inicial de quem já tem o app -->
+        <activity-alias
+            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:exported="true"
+            android:label="@string/nome_app"
+            android:targetActivity=".Abrir">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atalhos" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- lê as notificações dos bancos para sugerir o lançamento (a pessoa precisa liberar em Configurações) -->
         <service
