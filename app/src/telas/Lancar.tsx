@@ -6,15 +6,15 @@ import { calcularMesFatura, dividirEmParcelas, gerarParcelas } from '../lib/fatu
 import { buscarDuplicata, buscarSugestoes, momento, normalizarChave, parcelasPorMes, type Estabelecimento } from '../lib/consultas';
 import { acharCuidado, custosDe, somaCustos, type Unidade } from '../lib/dia';
 import { ehReembolso, FORMAS_PAGAMENTO, PESSOAS, type FormaPagamento, type Gasto, type Pessoa } from '../types';
-import { plural } from '../lib/mercado';
+import { categoriaMercado, plural } from '../lib/mercado';
 import { prepararConclusao } from '../data/mercado';
-import { useConcluirMercado } from './Mercado';
 import { Seg, useToast } from '../ui/base';
 import { Icone, PessoaRot, Rot } from '../ui/icones';
 import { GraficoParcelas } from './Parcelas';
 import { usePrefs } from '../data/preferencias';
 import { EscolherCartao } from '../ui/cartao';
 import { cartaoInicial } from '../lib/cartoes';
+import { jaLancada, marcarPagoNoCartao, pagouNoCartao, receber } from '../lib/para-lancar';
 import { acharApelido, cartaoDoAviso, chaveApelido, fecharApp, nomeBonito, type DadosBanco } from '../lib/aviso-banco';
 
 export type PresetLancar = 'parcelado' | 'estorno' | null;
@@ -22,15 +22,16 @@ export type PresetLancar = 'parcelado' | 'estorno' | null;
 /** Despesa aberta a partir de um cuidado: ele é registrado junto, quando a despesa é salva. */
 export interface CuidadoLancar { id: string; data: string; cada: number; un: Unidade }
 
-export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false, cuidado, aoConcluirCuidado, mercado = false, aoConcluirMercado }: {
+export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar = false, conferido = false, cuidado, aoConcluirCuidado, compra }: {
   /** Pode devolver como voltar atrás, para o "Desfazer" do aviso. */
-  aoSalvar: () => void | (() => void); preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean; cuidado?: CuidadoLancar; aoConcluirCuidado?: () => void;
-  /** Compra da lista de mercado: a lista é concluída junto, quando a despesa é salva. */
-  mercado?: boolean; aoConcluirMercado?: () => void;
+  aoSalvar: () => void | (() => void); preset?: PresetLancar; aviso?: DadosBanco | null; fecharAoSalvar?: boolean; /** já disse em "Para lançar" que não é um gasto repetido */ conferido?: boolean; cuidado?: CuidadoLancar; aoConcluirCuidado?: () => void;
+  /** Compra da lista de mercado paga sem cartão: a lista já foi concluída e a compra fica em "Para lançar" até salvar. */
+  compra?: DadosBanco;
 }) {
   const { categorias, cartoes, gastos, estabelecimentos, faturaAtual, apelidos, carregado, mercado: lista, mercadoUsos } = useCasa();
-  const pegos = mercado ? lista.filter(i => i.ok).length : 0;
-  const concluirMercado = useConcluirMercado();
+  const noCarrinho = lista.filter(i => i.ok).length;
+  const [doMercado, setDoMercado] = useState<boolean | null>(null); // aviso do banco com itens no carrinho: null = ainda não respondeu
+  const pegos = doMercado ? noCarrinho : 0;
   const toast = useToast();
   const prefs = usePrefs();
   const dia = useDia();
@@ -40,16 +41,16 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   // última despesa deste cuidado: traz o local e a forma de pagamento de sempre
   const [antes] = useState(() => { if (!cui) return undefined; const ids = new Set(dia.registros.filter(r => r.cuidado === cui.id).map(r => r.id)); return regDoDia && custosDoDia.length ? undefined : gastos.filter(g => g.registro && ids.has(g.registro) && !ehReembolso(g)).sort((a, b) => b.data.localeCompare(a.data) || momento(a) - momento(b))[0]; });
   const [quem, setQuem] = useState<Pessoa>(prefs.quem);
-  const [centavos, setCentavos] = useState(aviso ? Math.round(aviso.valor * 100) : 0);
-  const [desc, setDesc] = useState(aviso ? nomeBonito(aviso.local) : antes?.descricao ?? '');
+  const [centavos, setCentavos] = useState(aviso ? Math.round(aviso.valor * 100) : Math.round((compra?.valor ?? 0) * 100));
+  const [desc, setDesc] = useState(aviso ? nomeBonito(aviso.local) : compra?.local ?? antes?.descricao ?? '');
   const [categoria, setCategoria] = useState(cui && categorias.some(x => x.nome === cui.categoria) ? cui.categoria : '');
   const [sub, setSub] = useState(cui?.subcategoria ?? '');
   const [obs, setObs] = useState('');
   const [verObs, setVerObs] = useState(!!cui);
-  const [pag, setPag] = useState<FormaPagamento>(aviso?.debito ? 'Cartão Débito' : antes?.formaPagamento ?? 'Cartão Crédito');
+  const [pag, setPag] = useState<FormaPagamento>(aviso?.debito ? 'Cartão Débito' : compra?.pag ?? antes?.formaPagamento ?? 'Cartão Crédito');
   const [cartao, setCartao] = useState(antes?.cartao ?? '');
-  const [dataSimples, setDataSimples] = useState(aviso?.data || cuidado?.data || hojeISO());
-  const [dataCompra, setDataCompra] = useState(aviso?.data || cuidado?.data || hojeISO());
+  const [dataSimples, setDataSimples] = useState(aviso?.data || compra?.data || cuidado?.data || hojeISO());
+  const [dataCompra, setDataCompra] = useState(aviso?.data || compra?.data || cuidado?.data || hojeISO());
   const [mesManual, setMesManual] = useState<number | null>(null);
   const [parcelado, setParcelado] = useState(preset === 'parcelado');
   const [nTxt, setNTxt] = useState('');
@@ -67,6 +68,8 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   const catManual = useRef(!!cui);
   const [ligar, setLigar] = useState(true);
   const outroCusto = useRef(false);
+  const catAntes = useRef<[string, string, boolean] | null>(null);
+  const [ehOutro, setEhOutro] = useState(conferido); // respondeu que não é o gasto que já existe
 
   // "Quem gastou" vem marcado com quem está usando o app (com o login Google, será o dono da conta).
   // Dá para trocar no lançamento; depois de salvar volta para quem está usando.
@@ -75,11 +78,13 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   // compra do mercado: já vem em Supermercado (espera as categorias carregarem, para quando o widget abre o app do zero; depois da escolha padrão acima, para valer esta)
   const mercadoAplicado = useRef(false);
   useEffect(() => {
-    if (!mercado || mercadoAplicado.current || !categorias.length) return;
+    if (!(doMercado || compra) || mercadoAplicado.current || !categorias.length) return;
     mercadoAplicado.current = true;
-    const m = categorias.find(x => x.subs.includes('Supermercado')) ?? categorias.find(x => /^alimenta/i.test(x.nome));
-    if (m) { catManual.current = true; setCategoria(m.nome); setSub(m.subs.includes('Supermercado') ? 'Supermercado' : ''); }
-  }, [mercado, categorias]);
+    const m = categoriaMercado(categorias);
+    if (m) { catManual.current = true; setCategoria(m.nome); setSub(m.sub); }
+  }, [doMercado, compra, categorias]);
+  // o que já foi digitado fica guardado em "Para lançar": fechar a tela não perde nada (depois de salva, a compra não volta para lá)
+  useEffect(() => { if (compra) receber([{ ...compra, valor: centavos / 100, local: desc.trim(), pag }]); }, [compra, centavos, desc, pag]);
   useEffect(() => { if (cartoes.length) setCartao(atual => cartoes.some(c => c.nome === atual) ? atual : cartaoInicial(cartoes, prefs.quem)!.nome); }, [cartoes, cartao, prefs.quem]);
 
   const cred = pag === 'Cartão Crédito';
@@ -106,6 +111,12 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
   const dataLanc = cred ? dataCompra : dataSimples;
   const achado = !cuidado && !reemb && !andamento && desc.trim() && dataLanc <= hojeISO() ? acharCuidado(dia.cuidados, desc) : undefined;
   const compromisso = useMemo(() => parcelasPorMes(gastos), [gastos]);
+  const catMercado = categoriaMercado(categorias), ehMercado = !!catMercado && categoria === catMercado.nome && sub === catMercado.sub;
+  // compra do aviso que talvez já tenha sido lançada à mão: pergunta antes de lançar de novo
+  // lista já concluída no cartão: só pergunta se o local ainda não veio como mercado
+  const [listaPaga] = useState(() => !!aviso && pagouNoCartao());
+  const perguntaMercado = doAviso && !cui && doMercado === null && (noCarrinho > 0 || (listaPaga && !ehMercado));
+  const igual = aviso?.data && doAviso && !ehOutro && !salvando ? jaLancada(gastos, aviso) : undefined;
 
   // aviso do banco: escolhe o cartão e, se o local já foi usado antes, traz a categoria de sempre
   // (espera os lançamentos carregarem: sem eles não há "categoria de sempre" para sugerir)
@@ -146,7 +157,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
 
   const limpar = () => {
     setCentavos(0); setDesc(''); setObs(''); setVerObs(false); setSub(''); setParcelado(false); setNTxt(''); setModoValor('total');
-    setAndamento(false); setReemb(false); setMesManual(null); setDup(null); setQuem(prefs.quem); setDoAviso(false); catManual.current = false; setLigar(true);
+    setAndamento(false); setReemb(false); setMesManual(null); setDup(null); setQuem(prefs.quem); setDoAviso(false); catManual.current = false; setLigar(true); setDoMercado(null);
   };
 
   const concluirCuidado = () => aoConcluirCuidado?.();
@@ -159,9 +170,10 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
   };
 
-  const semLancar = async () => {
-    try { const desfazer = await concluirMercado(); if (fecharAoSalvar) return fecharApp('Compra concluída'); aoConcluirMercado?.(); toast('Compra concluída', desfazer); }
-    catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
+  const ehOMesmo = () => {
+    const msg = 'Já estava lançado. Nada foi repetido.';
+    limpar(); aoSalvar();
+    if (fecharAoSalvar) fecharApp(msg); else toast(msg);
   };
 
   const salvar = async (forcar = false) => {
@@ -170,7 +182,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
     if (cred && !c) return toast('Cadastre um cartão em Ajustes → Cartões.');
     if (parcelado && cred && !reemb && n === 1) { nRef.current?.focus(); return toast('Digite o número de parcelas (2 a 99).'); }
     const data = cred ? dataCompra : dataSimples;
-    if (!forcar) { const d = buscarDuplicata(gastos, data, total, desc, cred ? cartao : null, reemb); if (d) { setDup(d); return; } }
+    if (!forcar && !(doAviso && ehOutro && !conferido)) { const d = buscarDuplicata(gastos, data, total, desc, cred ? cartao : null, reemb); if (d) { setDup(d); return; } }
     const base = { usuario: quem, data, descricao: desc.trim(), categoria: categoria || 'Outros', subcategoria: sub, observacao: obs.trim(), formaPagamento: pag };
     const novos = cred
       ? reemb
@@ -185,6 +197,7 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
       // a lista de mercado também entra no lote: sai do carrinho só se a despesa for gravada
       const m = pegos ? prepararConclusao(lista, mercadoUsos) : undefined;
       const desfazer = await adicionarGastos(j ? novos.map(x => ({ ...x, registro: j.registro })) : novos, { faz: b => { j?.faz(b); m?.faz(b); }, desfaz: b => { j?.desfaz(b); m?.desfaz(b); } });
+      if (listaPaga && (doMercado || ehMercado)) marcarPagoNoCartao(false);
       if (aviso && doAviso) lembrarNome(aviso.local, desc.trim());
       const outro = quem === 'Diego' ? 'Eliane' : 'Diego';
       const semNet = navigator.onLine === false;
@@ -199,7 +212,6 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
         setQuem(quem); setSub(sub); setVerObs(true); window.scrollTo({ top: 0 });
         return;
       }
-      if (mercado && !fecharAoSalvar) return aoConcluirMercado?.();
       if (fecharAoSalvar) fecharApp(msg);
     } catch (e) { toast('Não foi possível salvar: ' + (e as Error).message); }
     finally { setSalvando(false); }
@@ -220,8 +232,13 @@ export function Lancar({ aoSalvar, preset = null, aviso = null, fecharAoSalvar =
       </span></div>}
       {pegos > 0 && <div className="aviso-banco md-cuidado"><Icone nome="carrinho" tam={18} /><span>
         <b>Compra do mercado</b>, {plural(pegos)} no carrinho. A lista é concluída quando você salvar a despesa.
-        <br /><button type="button" className="linkbtn" onClick={() => void semLancar()}>Concluir sem lançar o gasto</button></span></div>}
-      {doAviso && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}
+        <br /><button type="button" className="linkbtn" onClick={() => { setDoMercado(false); mercadoAplicado.current = false; if (catAntes.current) { const [ca, sa, ma] = catAntes.current; setCategoria(ca); setSub(sa); catManual.current = ma; } }}>Não é do mercado</button></span></div>}
+      {compra && <div className="aviso-banco md-cuidado"><Icone nome="carrinho" tam={18} /><span><b>Compra do mercado.</b> Se sair sem salvar, ela fica no Início, em Para lançar.</span></div>}
+      {igual ? <div className="ln-perg" role="group" aria-label="Gasto repetido"><span>Já existe um gasto de <b className="num">{brl(aviso!.valor)}</b> em {fmtData(igual.data)}: <b>{igual.descricao}</b>. É o mesmo?</span>
+          <span><button type="button" className="btn sm" onClick={ehOMesmo}>É o mesmo</button><button type="button" className="btn sec2 sm" onClick={() => setEhOutro(true)}>É outro, lançar</button></span></div>
+        : perguntaMercado && <div className="ln-perg" role="group" aria-label="Compra do mercado"><span><b>É a compra do mercado?</b> {noCarrinho ? `${plural(noCarrinho)} no carrinho.` : 'Você concluiu a lista há pouco.'}</span>
+          <span><button type="button" className="btn sm" onClick={() => { catAntes.current = [categoria, sub, catManual.current]; setDoMercado(true); }}>{noCarrinho ? 'Sim, concluir a lista' : 'Sim'}</button><button type="button" className="btn sec2 sm" onClick={() => setDoMercado(false)}>Não</button></span></div>}
+      {doAviso && !igual && !perguntaMercado && !pegos && <div className="aviso-banco"><Icone nome="sino" tam={18} /><span>Preenchido pelo aviso do banco. Confira a categoria e salve. Se trocar o nome do local, da próxima vez ele já vem assim.</span></div>}
       <div className="sec" role="group" aria-label="Quem gastou">
         <Seg className="seg ln-seg" valor={quem} opcoes={PESSOAS.map(p => [p, <PessoaRot key={p} p={p} tam={20} />])} onChange={setQuem} />
       </div>

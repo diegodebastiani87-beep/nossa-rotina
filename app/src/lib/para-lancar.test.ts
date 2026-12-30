@@ -21,6 +21,13 @@ describe('para lançar', () => {
     g = juntar(g, [{ ...d('a'), local: 'BARBEARIA TIGRAO' }], agora);
     expect(g.itens).toHaveLength(1); expect(g.itens[0].local).toBe('BARBEARIA TIGRAO');
   });
+  it('compra do mercado sem valor fica guardada e recebe o que foi digitado', () => {
+    const m = { ...d('mercado-1', '2026-12-30', 0), pag: 'Dinheiro/PIX' as const };
+    let g = juntar({ itens: [], resolvidas: {} }, [m], agora);
+    g = juntar(g, [{ ...m, valor: 88, local: 'Super' }], agora);
+    expect(g.itens).toEqual([{ ...m, valor: 88, local: 'Super' }]);
+    expect(juntar({ itens: [], resolvidas: { 'mercado-1': agora } }, [m], agora).itens).toEqual([]);
+  });
   it('reconhece a compra já lançada à mão', () => {
     const g = (o: Partial<Gasto>) => ({ data: '2026-12-29', valor: 45, tipoLancamento: 'gasto', parcelaTotal: null, valorTotalCompra: null, ...o }) as Gasto;
     expect(jaLancada([g({ data: '2026-12-30' })], d('a'))).toBeTruthy();

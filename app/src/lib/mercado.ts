@@ -1,3 +1,4 @@
+import { ehReembolso, type Categoria, type Gasto } from '../types';
 // Lista de mercado: regras puras (sem banco nem tela). A lista mora no documento da casa, campo "mercado",
 // para o widget do Android ler tudo num pedido só; "mercadoUsos" conta o que já foi comprado, para as sugestões.
 import type { Pessoa } from '../types';
@@ -82,3 +83,12 @@ export function costumam(usos: Usos, itens: ItemMercado[], max = 7): { daCasa: b
   return { daCasa, nomes: (daCasa ? l : BASICOS).filter(n => !tem.has(chaveProduto(n))).slice(0, max) };
 }
 export const acharItem = (itens: ItemMercado[], n: string) => itens.find(i => chaveProduto(i.n) === chaveProduto(n));
+
+/** Categoria em que a compra do mercado é lançada: a que tem "Supermercado"; sem ela, a de alimentação. */
+export function categoriaMercado(cats: Categoria[]): { nome: string; sub: string } | undefined {
+  const c = cats.find(x => x.subs.includes('Supermercado')) ?? cats.find(x => /^alimenta/i.test(x.nome));
+  return c && { nome: c.nome, sub: c.subs.includes('Supermercado') ? 'Supermercado' : '' };
+}
+/** Compras de mercado já lançadas, da mais nova para a mais antiga. */
+export const comprasMercado = (gastos: Gasto[], cat?: { nome: string; sub: string }) =>
+  !cat ? [] : gastos.filter(g => !ehReembolso(g) && g.categoria === cat.nome && (g.subcategoria ?? '') === cat.sub).sort((a, b) => b.data.localeCompare(a.data));

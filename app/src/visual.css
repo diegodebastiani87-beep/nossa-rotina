@@ -459,7 +459,6 @@ html.travado { overflow: hidden; }
 .mk-form { display: grid; gap: 14px; margin-top: 12px; }
 .mk-form .inp { font-size: 16px; }
 .mk-dois { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
-.mk-fim { display: grid; gap: 10px; margin-top: 16px; }
 .mk-des.cede { transition: transform .15s; }
 @media (prefers-reduced-motion: reduce) { .mk-des.cede, .md-item.mk.solto, .mk-cart svg { transition: none; } }
 
@@ -618,3 +617,15 @@ html { overscroll-behavior-y: none; }
 .switch.aj-ch input:checked + .sw::before { content: "ON"; }
 .switch.aj-ch input:checked + .sw::after { transform: translateX(32px); }
 .lc-folha .cc-prev { width: 100%; max-width: none; aspect-ratio: auto; min-height: 0; height: 122px; margin: 0; padding: 14px 16px; } .lc-folha .cc-prev .cc-v { display: none; }
+
+/* Novo gasto aberto pelo aviso do banco: perguntas (gasto repetido, compra do mercado) */
+.ln-perg { display: grid; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border-radius: 14px; background: var(--warning-soft); color: var(--text); font-size: .9em; line-height: 1.4; }
+.ln-perg[aria-label="Compra do mercado"] { background: var(--primary-soft); }
+.ln-perg > span:last-child { display: flex; gap: 8px; } .ln-perg .btn { flex: 1; padding: 11px 10px; white-space: nowrap; }
+.aviso-banco > svg { flex: none; }
+
+/* concluir a compra: como pagou (FecharMercado.tsx) */
+.mf-pag { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 14px; }
+.mf-pag button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; font-size: .92em; font-weight: 700; }
+.mf-pag .ic, .mf-pag svg { color: var(--primary); flex: none; } .mf-pag button:active { background: var(--primary-soft); }
+.paralancar-sv { color: var(--text-2); font-weight: 600; }

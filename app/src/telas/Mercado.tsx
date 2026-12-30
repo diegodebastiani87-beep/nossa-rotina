@@ -4,9 +4,15 @@ import { db, semEsperar } from '../data/firebase';
 import { mudarItem, novoItem, ordenarItens, prepararConclusao, tirarItem } from '../data/mercado';
 import { usePrefs } from '../data/preferencias';
 import { useCasa } from '../data/store';
-import { acharItem, chaveProduto, costumam, lerTexto, nomeProduto, passo, plural, somarQtd, sugerir, txtQtd, UNIDADES_MERCADO, type ItemMercado } from '../lib/mercado';
+import { acharItem, categoriaMercado, chaveProduto, comprasMercado, costumam, lerTexto, nomeProduto, passo, plural, somarQtd, sugerir, txtQtd, UNIDADES_MERCADO, type ItemMercado } from '../lib/mercado';
 import { Sheet, useToast } from '../ui/base';
 import { Icone } from '../ui/icones';
+import { fecharApp } from '../lib/aviso-banco';
+import type { DadosBanco } from '../lib/aviso-banco';
+import { marcarPagoNoCartao } from '../lib/para-lancar';
+import { hojeISO } from '../lib/datas';
+import type { FormaPagamento } from '../types';
+import { FecharMercado } from './FecharMercado';
 
 /** Avisa se a gravação for recusada (ex.: sem permissão). */
 function useGravar() {
@@ -26,13 +32,32 @@ export function useConcluirMercado() {
 }
 
 /** Lista de mercado (aba do Meu dia). */
-export function Mercado({ lancar }: { lancar: () => void }) {
-  const { mercado: itens } = useCasa();
+export function Mercado({ lancar, concluirJa = false, aoSairConcluir }: { /** compra já concluída e paga sem cartão: segue para o Novo gasto */ lancar: (c: DadosBanco, sair: boolean) => () => void; /** aberto pelo widget: já abre o fechamento e o app fecha no fim */ concluirJa?: boolean; aoSairConcluir?: () => void }) {
+  const { mercado: itens, carregado, categorias, gastos } = useCasa();
+  const { quem } = usePrefs();
   const toast = useToast(), gravar = useGravar(), concluir = useConcluirMercado();
   const [saindo, setSaindo] = useState<string[]>([]); // recém-marcados: ficam um instante no lugar antes de descer
   const [ordem, setOrdem] = useState<string[] | null>(null); // ordem recém-arrastada, até o banco devolver
   const [cart, setCart] = useState(true);
   const [folha, setFolha] = useState<string | 'concluir' | null>(null);
+  // pedido pelo widget: espera a lista carregar; com o carrinho vazio não há o que concluir
+  useEffect(() => { if (!concluirJa || !carregado) return; if (itens.some(i => i.ok)) setFolha('concluir'); else aoSairConcluir?.(); }, [concluirJa, carregado]);
+  const sairConcluir = () => { setFolha(null); aoSairConcluir?.(); };
+  const pagou = (pag: FormaPagamento) => {
+    const sair = concluirJa; sairConcluir();
+    const folhaSaiu = new Promise(r => setTimeout(r, 200)); // a janela devolve o passo do voltar antes de trocar de tela
+    gravar(concluir().then(async desfazer => {
+      await folhaSaiu;
+      if (pag !== 'Cartão Crédito' && pag !== 'Cartão Débito') {
+        const antes = comprasMercado(gastos, categoriaMercado(categorias)), ultima = antes.find(g => g.usuario === quem && g.formaPagamento === pag) ?? antes.find(g => g.usuario === quem);
+        const volta = lancar({ id: 'mercado-' + Date.now(), valor: 0, local: ultima?.descricao ?? '', banco: '', dica: '', final: '', debito: false, data: hojeISO(), pag }, sair);
+        return toast('Lista concluída', async () => { await desfazer(); volta(); });
+      }
+      const msg = 'Compra concluída. O gasto entra pelo aviso do banco.';
+      marcarPagoNoCartao(true);
+      if (sair) fecharApp(msg); else toast(msg, async () => { await desfazer(); marcarPagoNoCartao(false); });
+    }));
+  };
   useEffect(() => setOrdem(null), [itens]);
   const tempos = useRef<Record<string, number>>({});
   useEffect(() => () => Object.values(tempos.current).forEach(t => window.clearTimeout(t)), []);
@@ -66,14 +91,7 @@ export function Mercado({ lancar }: { lancar: () => void }) {
         {pegos.length > 0 && <button type="button" className="btn" onClick={() => setFolha('concluir')}>Concluir compra</button>}
       </>}
       {aberto && <Detalhes i={aberto} excluir={() => excluir(aberto)} fechar={() => setFolha(null)} />}
-      {folha === 'concluir' && <Sheet onClose={() => setFolha(null)} titulo="Concluir compra">
-        <h3>Concluir compra</h3>
-        <div className="note">{plural(pegos.length)} no carrinho.{itens.length > pegos.length && ` O que faltou (${plural(itens.length - pegos.length)}) continua na lista para a próxima.`}</div>
-        <div className="mk-fim">
-          <button type="button" className="btn" onClick={() => { setFolha(null); lancar(); }}>Concluir e lançar o gasto</button>
-          <button type="button" className="btn sec2" onClick={() => { setFolha(null); gravar(concluir().then(d => toast('Compra concluída', d))); }}>Só concluir</button>
-        </div>
-      </Sheet>}
+      {folha === 'concluir' && pegos.length > 0 && <FecharMercado pegos={pegos.length} faltou={itens.length - pegos.length} escolher={pagou} fechar={sairConcluir} />}
     </>
   );
 }

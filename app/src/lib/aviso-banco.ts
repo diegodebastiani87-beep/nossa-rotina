@@ -1,9 +1,9 @@
 // Dados que o APK manda quando a pessoa toca no aviso "Lançar R$ X?" (lidos da notificação do banco).
 // Vêm no endereço: #lancar?v=58.38&l=RESTAURANTE&b=inter&c=Inter&f=4159&t=credito&d=2026-11-27
-import type { Cartao } from '../types';
+import type { Cartao, FormaPagamento } from '../types';
 import { bancoDoNome } from '../ui/icones';
 
-export interface DadosBanco { id: string; valor: number; local: string; banco: string; dica: string; final: string; debito: boolean; data: string }
+export interface DadosBanco { id: string; valor: number; local: string; banco: string; dica: string; final: string; debito: boolean; data: string; /** compra da lista de mercado paga sem cartão: não veio do banco, e o valor pode ainda ser 0 */ pag?: FormaPagamento }
 
 export function lerDadosBanco(hash: string): DadosBanco | null {
   const i = hash.indexOf('?');

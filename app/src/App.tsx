@@ -104,7 +104,8 @@ export function App() {
   const [abaDia, setAbaDia] = useState<AbaDia>('hoje');
   const [novoDia, setNovoDia] = useState<'tarefa' | 'compromisso' | null>(null); // pedido pelo widget
   const limparAbrirAg = useCallback(() => setAbrirAg(null), []);
-  const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean; daLista?: boolean; cuidado?: CuidadoLancar; mercado?: boolean }>({ p: null, k: 0 });
+  const [concluirMercado, setConcluirMercado] = useState(false); // pedido pelo widget
+  const [preset, setPreset] = useState<{ p: PresetLancar; k: number; aviso?: DadosBanco | null; fechar?: boolean; daLista?: boolean; cuidado?: CuidadoLancar; compra?: DadosBanco }>({ p: null, k: 0 });
 
   useEffect(() => {
     let abrindo = true;
@@ -116,7 +117,9 @@ export function App() {
       if (aviso) receber([aviso]); // se sair sem salvar, fica em "Para lançar"
       const entrega = lerEntrega(h);
       if (entrega) { receber(entrega); history.replaceState(null, '', '#inicio'); }
-      if (aviso || fechar) { guardarPendente(h); setPreset(x => ({ p: null, k: x.k + 1, aviso, fechar, mercado: /[?&]mercado=1/.test(h) })); history.replaceState(null, '', '#lancar'); }
+      // concluir pelo widget: abre a lista já perguntando como pagou
+      if (!aviso && fechar && /[?&]mercado=1/.test(h)) { setConcluirMercado(true); history.replaceState(null, '', '#mercado'); }
+      else if (aviso || fechar) { guardarPendente(h); setPreset(x => ({ p: null, k: x.k + 1, aviso, fechar })); history.replaceState(null, '', '#lancar'); }
       // notificação da agenda: #agenda?resumo=dia&d=AAAA-MM-DD ou #agenda?ver=ID
       if (location.hash.startsWith('#agenda?')) {
         const q = new URLSearchParams(location.hash.split('?')[1]);
@@ -144,9 +147,13 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, []);
   const novo = (p: PresetLancar, cuidado?: CuidadoLancar) => { esquecerPendente(); setPreset(x => ({ p, k: x.k + 1, cuidado })); if (location.hash !== '#lancar') location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
-  const lancarMercado = () => { esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, mercado: true })); location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
-  const lancarCompra = (d: DadosBanco) => { esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, aviso: d, daLista: true })); location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
-  const aoSalvar = () => { esquecerPendente(); const volta = preset.aviso ? resolver(preset.aviso) : undefined; if (preset.daLista) ir('inicio'); return volta; };
+  // compra da lista paga sem cartão: já entra em "Para lançar" e abre o Novo gasto; sai de lá quando salvar
+  const lancarMercado = (compra: DadosBanco, fechar: boolean) => {
+    receber([compra]); esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, compra, fechar })); location.hash = 'lancar'; window.scrollTo({ top: 0 });
+    return () => { resolver(compra); setPreset(x => ({ p: null, k: x.k + 1 })); ir('mercado'); };
+  };
+  const lancarCompra = (d: DadosBanco) => { esquecerPendente(); setPreset(x => ({ p: null, k: x.k + 1, ...(d.pag ? { compra: d } : { aviso: d }), daLista: true })); location.hash = 'lancar'; window.scrollTo({ top: 0 }); };
+  const aoSalvar = () => { esquecerPendente(); const d = preset.aviso ?? preset.compra, volta = d ? resolver(d) : undefined; if (preset.compra) setPreset(x => ({ p: null, k: x.k + 1 })); if (preset.daLista) ir('inicio'); else if (preset.compra && !preset.fechar) ir('mercado'); return volta; };
 
   // avisos da agenda e telas extras: só depois da abertura, para não disputar com a primeira tela
   useEffect(() => {
@@ -202,13 +209,13 @@ export function App() {
         ) : <Suspense fallback={<Esqueleto />}>
           {tela === 'inicio' && <Inicio ir={ir} lancarCompra={lancarCompra} />}
           {tela === 'lancamentos' && <Lancamentos mes={mes} setMes={setMes} mesHoje={mesHoje} />}
-          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} cuidado={preset.cuidado} mercado={preset.mercado} aoConcluirMercado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('mercado'); }} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={aoSalvar /* fica na tela para lançar o próximo; vindo de "Para lançar", volta à lista */} />}
+          {tela === 'lancar' && <Lancar key={preset.k} preset={preset.p} aviso={preset.aviso} fecharAoSalvar={preset.fechar} conferido={preset.daLista} cuidado={preset.cuidado} compra={preset.compra} aoConcluirCuidado={() => { setPreset(x => ({ p: null, k: x.k + 1 })); ir('meu-dia'); }} aoSalvar={aoSalvar /* fica na tela para lançar o próximo; vindo de "Para lançar", volta à lista */} />}
           {tela === 'analise' && <Analise mes={mes} setMes={setMes} />}
           {tela === 'faturas' && <Faturas sub={subFat} setSub={setSubFat} mes={mesFat ?? faturaAtual} setMes={setMesFat} abertas={fatAbertas}
             alternar={k => setFatAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })} />}
           {tela === 'agenda' && <MeuDia aba={abaDia} setAba={setAbaDia} abrir={abrirAg} limparAbrir={limparAbrirAg} lancar={c => novo(null, c)}
             criarTarefaJa={novoDia === 'tarefa'} aoFecharNovo={novoDia ? msg => { setNovoDia(null); fecharApp(msg); } : undefined} />}
-          {tela === 'mercado' && <Mercado lancar={lancarMercado} />}
+          {tela === 'mercado' && <Mercado lancar={lancarMercado} concluirJa={concluirMercado} aoSairConcluir={() => setConcluirMercado(false)} />}
           {tela === 'ajustes' && <Ajustes />}
         </Suspense>}
       </div>

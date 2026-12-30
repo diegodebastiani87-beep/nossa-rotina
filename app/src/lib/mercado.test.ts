@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CATALOGO, acharItem, campoUso, costumam, lerMercado, lerTexto, nomeProduto, somarQtd, sugerir, txtQtd } from './mercado';
+import type { Gasto } from '../types';
+import { CATALOGO, acharItem, campoUso, categoriaMercado, comprasMercado, costumam, lerMercado, lerTexto, nomeProduto, somarQtd, sugerir, txtQtd } from './mercado';
 
 describe('lista de mercado', () => {
   it('separa a quantidade do nome', () => {
@@ -45,4 +46,13 @@ describe('lista de mercado', () => {
     const usos = Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map((n, i) => [n, { n, c: i }]));
     expect(costumam(usos, lerMercado({ x: { n: 'E' } }))).toEqual({ daCasa: true, nomes: ['D', 'C', 'B', 'A'] });
   });
+});
+
+it('compras de mercado: usa a subcategoria Supermercado, sem estorno, a mais nova primeiro', () => {
+  const cat = categoriaMercado([{ nome: 'Lazer', cor: '', subs: [] }, { nome: 'Alimentação', cor: '', subs: ['Padaria', 'Supermercado'] }]);
+  expect(cat).toEqual({ nome: 'Alimentação', sub: 'Supermercado' });
+  expect(categoriaMercado([{ nome: 'Alimentação', cor: '', subs: [] }])).toEqual({ nome: 'Alimentação', sub: '' });
+  const g = (descricao: string, data: string, x = {}) => ({ descricao, data, categoria: 'Alimentação', subcategoria: 'Supermercado', tipoLancamento: 'gasto', ...x }) as Gasto;
+  expect(comprasMercado([g('A', '2026-12-01'), g('Padaria', '2026-12-29', { subcategoria: 'Padaria' }), g('B', '2026-12-20'), g('Est', '2026-12-28', { tipoLancamento: 'reembolso' })], cat).map(x => x.descricao)).toEqual(['B', 'A']);
+  expect(comprasMercado([g('A', '2026-12-01')])).toEqual([]);
 });

@@ -1,4 +1,4 @@
-// "Para lançar": compras avisadas pelo banco e ainda não lançadas. Ficam só neste celular (localStorage), nunca no banco de dados.
+// "Para lançar": compras avisadas pelo banco, ou da lista de mercado pagas sem cartão, ainda não lançadas. Ficam só neste celular (localStorage), nunca no banco de dados.
 // O aplicativo Android entrega a lista no endereço, ao abrir: #para-lancar?p=<dados>&p=<dados> (Fila.java). Ele pode repetir
 // compras já entregues; por isso as resolvidas (lançadas ou ignoradas) ficam lembradas pelo id.
 import { useSyncExternalStore } from 'react';
@@ -25,7 +25,7 @@ export function lerEntrega(hash: string): DadosBanco[] | null {
 }
 
 /** Um gasto de mesmo valor, no máximo 1 dia antes ou depois: a compra pode já ter sido lançada à mão. */
-export function jaLancada(gastos: Gasto[], d: DadosBanco): Gasto | undefined {
+export function jaLancada(gastos: Gasto[], d: Pick<DadosBanco, 'data' | 'valor'>): Gasto | undefined {
   const t = Date.parse(d.data);
   return gastos.find(g => !ehReembolso(g) && Math.abs(((ehParcelado(g) ? g.valorTotalCompra : g.valor) ?? g.valor) - d.valor) < 0.01 && Math.abs(Date.parse(g.data) - t) <= DIA);
 }
@@ -49,10 +49,15 @@ function gravar(g: Guardadas) {
 export const receber = (novas: DadosBanco[]) => { if (novas.length) gravar(juntar(ler(), novas, Date.now())); };
 /** Tira da lista (lançada ou ignorada). Devolve como desfazer; se já não estava na lista, não há o que desfazer. */
 export function resolver(d: DadosBanco): (() => void) | undefined {
-  const g = ler();
-  if (!g.itens.some(i => i.id === d.id)) return undefined;
+  const g = ler(), guardada = g.itens.find(i => i.id === d.id); // a guardada pode ter o que foi digitado depois
+  if (!guardada) return undefined;
   gravar({ itens: g.itens.filter(i => i.id !== d.id), resolvidas: { ...g.resolvidas, [d.id]: Date.now() } });
-  return () => { const { [d.id]: _, ...resolvidas } = ler().resolvidas; gravar(juntar({ ...ler(), resolvidas }, [d], Date.now())); };
+  return () => { const { [d.id]: _, ...resolvidas } = ler().resolvidas; gravar(juntar({ ...ler(), resolvidas }, [guardada], Date.now())); };
 }
 const assinar = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
 export const useParaLancar = () => useSyncExternalStore(assinar, ler).itens;
+
+// ===== lista concluída no cartão: o aviso do banco que chegar logo depois costuma ser desta compra =====
+const CHAVE_CARTAO = 'lar-em-dia:mercado-cartao', ESPERA = 6 * 3600e3;
+export function marcarPagoNoCartao(sim: boolean) { try { if (sim) localStorage.setItem(CHAVE_CARTAO, String(Date.now())); else localStorage.removeItem(CHAVE_CARTAO); } catch { /* sem armazenamento */ } }
+export function pagouNoCartao(agora = Date.now()): boolean { try { return agora - Number(localStorage.getItem(CHAVE_CARTAO) ?? 0) < ESPERA; } catch { return false; } }
